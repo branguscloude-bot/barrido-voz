@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151515">
+<title>Barrido por voz</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<style>
+/* VOICE: herramienta de campo, directa, se usa con prisa y al sol
+   IDEA: la libreta del vaquero que se llena sola al hablar
+   PICTURE: el botón de micrófono gigante y la lista que crece arriba de él
+   COLOUR and TYPE: blanco, tinta casi negra (ganado Brangus), rojo de "grabando", amarillo de "revisar"; letra del sistema, grande
+   LAYOUT: barra arriba, lista al centro, dock fijo abajo con el micrófono al alcance del pulgar */
+:root{--bg:#f4f2ee;--card:#fff;--ink:#151515;--mut:#5d5a55;--line:#d9d5ce;--rojo:#c8102e;--ok:#1d6b3a;--amar:#ffe08a;--azul:#1f4e78}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:19px;margin:0;flex:1;line-height:1.15}
+.top h1 small{display:block;font-size:14px;font-weight:400;opacity:.8}
+.ib{background:transparent;border:1.5px solid #fff5;color:#fff;border-radius:10px;min-width:46px;height:46px;display:grid;place-items:center;padding:0 10px;font-size:15px;font-weight:600}
+.ib svg{width:22px;height:22px}
+.chip-red{font-size:13px;padding:2px 8px;border-radius:99px;background:#fff2;margin-left:6px;white-space:nowrap}
+main{padding:12px 12px 230px;max-width:760px;margin:0 auto}
+.vista{display:none}.vista.on{display:block}
+/* captura */
+#vivo{min-height:56px;background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:10px 14px;font-size:20px;margin-bottom:10px;color:var(--mut)}
+#vivo.esc{border-color:var(--rojo);color:var(--ink)}
+.buscar{display:flex;gap:8px;margin:4px 0 10px}
+.buscar input{flex:1;height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+.conteo{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.conteo span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:14px}
+.conteo b{font-size:16px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left}
+.card.nuevo{animation:brillo 1.6s ease-out}
+@keyframes brillo{from{background:#fff3b0;border-color:#e0b400}to{background:var(--card)}}
+@media (prefers-reduced-motion:reduce){.card.nuevo{animation:none}}
+.card .n{grid-row:span 2;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;min-width:28px;text-align:center}
+.card .id{font-size:23px;font-weight:800;letter-spacing:.01em;overflow-wrap:anywhere}
+.card .id .cant{background:var(--ink);color:#fff;border-radius:8px;padding:0 7px;margin-right:6px;font-size:18px}
+.card .hr{font-size:13px;color:var(--mut);display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.play{display:flex;align-items:center;gap:5px;min-height:40px;border:1.5px solid var(--ink);background:#fff;border-radius:99px;padding:0 12px 0 9px;font-weight:700;font-size:14px;color:var(--ink)}
+.play svg{width:16px;height:16px}.play.son{background:var(--ink);color:#fff}
+.card .chips{grid-column:2/4;display:flex;flex-wrap:wrap;gap:5px}
+.c{font-size:14px;border-radius:7px;padding:2px 8px;background:#eeebe6;border:1px solid #e0dcd5}
+.c.est-Muerto{background:#151515;color:#fff;border-color:#151515}
+.c.est-Vendido{background:#dbe7f3;border-color:#b6cbe0}
+.c.est-No{background:#fde2e2;border-color:#f3b4b4}
+.c.palp{background:#e3f1e7;border-color:#b9dbc4;font-weight:600}
+.c.rev{background:var(--amar);border-color:#e9c34f;font-weight:600}
+.c.dict{background:transparent;border:0;padding:0;color:var(--mut);font-style:italic;width:100%}
+.vacio{text-align:center;color:var(--mut);padding:30px 10px}
+.vacio b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+/* dock */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fffdf9;border-top:1.5px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);box-shadow:0 -6px 20px #0001}
+#dock .fila{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
+#txt{flex:1;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;background:#fff}
+.btn{height:50px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;padding:0 16px;font-weight:700}
+.btn.neg{background:var(--ink);color:#fff}
+.btn.rojo{background:var(--rojo);border-color:var(--rojo);color:#fff}
+.btn:focus-visible,.ib:focus-visible,#mic:focus-visible,.card:focus-visible{outline:3px solid #e0b400;outline-offset:2px}
+.mic-fila{justify-content:space-between;margin-top:10px!important}
+#mic{width:104px;height:104px;border-radius:50%;border:0;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 6px 0 #000,0 10px 24px #0003;flex:none;position:relative}
+#mic svg{width:46px;height:46px}
+#mic:active{transform:translateY(3px);box-shadow:0 3px 0 #000}
+#mic.esc{background:var(--rojo);box-shadow:0 6px 0 #7d0a1d,0 0 0 10px #c8102e33}
+#mic.esc::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid var(--rojo);animation:pulso 1.2s infinite}
+@keyframes pulso{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){#mic.esc::after{animation:none}}
+.tog{display:flex;flex-direction:column;gap:6px;flex:1}
+.tog label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px}
+.tog input{width:24px;height:24px;accent-color:var(--ink)}
+.lado{flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right;font-size:14px;color:var(--mut)}
+#estado{font-weight:700;color:var(--ink);font-size:15px}
+/* formularios */
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:22px;margin:0 0 12px;line-height:1.15}
+.panel h3{font-size:18px;margin:16px 0 8px}
+.campo{display:block;margin-bottom:12px}
+.campo span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.campo input,.campo select,.campo textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-size:16px;background:#fff}
+.campo textarea{min-height:80px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.motivos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.motivos button{min-height:46px;border-radius:99px;border:1.5px solid var(--line);background:#fff;padding:0 16px;font-weight:600}
+.motivos button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.acciones .btn{flex:1 1 140px}
+.lista-b{display:grid;gap:8px}
+.lista-b .b{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.lista-b .b.act{border-color:var(--ink);border-width:2.5px}
+.lista-b .b div{flex:1}
+.lista-b .b b{display:block;font-size:18px}
+.lista-b .b small{color:var(--mut);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:16px;margin-bottom:6px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.grande{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.grande div{background:#f4f2ee;border-radius:12px;padding:10px 12px}
+.grande b{display:block;font-size:30px;line-height:1.1}
+.grande span{font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto}
+.ayuda p,.ayuda li{font-size:16px}
+.ayuda code{background:#eeebe6;border-radius:6px;padding:1px 6px;font-family:inherit;font-weight:600}
+.ej{background:#f4f2ee;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:16px}
+.ej i{display:block;color:var(--mut);font-size:14px;font-style:normal}
+/* editor */
+#editor{position:fixed;inset:0;z-index:20;background:#0007;display:flex;align-items:flex-end;justify-content:center}
+#editor .hoja{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 16px)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:250px;z-index:30;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:16px;max-width:92vw;box-shadow:0 8px 24px #0004}
+#toast button{background:#fff;color:var(--ink);border:0;border-radius:8px;padding:8px 12px;font-weight:700}
+.aviso{background:#fff3cd;border:1.5px solid #e9c34f;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:15px}
+.aviso.err{background:#fde2e2;border-color:#f3b4b4}
+audio{width:100%;margin-top:6px}
+@media (max-width:420px){#mic{width:92px;height:92px}.top h1{font-size:17px}.card .id{font-size:21px}main{padding-bottom:220px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="titulo">Barrido por voz<small id="subtitulo">Sin barrido abierto</small></h1>
+    <button class="ib" id="bCaptura" aria-label="Captura" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+    <button class="ib" id="bInforme">Informe</button>
+    <button class="ib" id="bMenu" aria-label="Barridos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- CAPTURA -->
+  <section class="vista" id="vCaptura">
+    <div id="avisoVoz" class="aviso" hidden></div>
+    <div id="vivo">Toca el micrófono y dicta un animal.</div>
+    <div class="conteo" id="conteo"></div>
+    <div class="buscar"><input id="q" type="search" placeholder="Buscar quemado, arete, color…" autocomplete="off"></div>
+    <div id="lista"></div>
+  </section>
+
+  <!-- BARRIDOS -->
+  <section class="vista" id="vBarridos">
+    <div class="panel">
+      <h2>Nuevo barrido</h2>
+      <label class="campo"><span>Rancho</span><input id="nRancho" list="ranchos" autocomplete="off" placeholder="Ej. Molino del Rey"></label>
+      <datalist id="ranchos"></datalist>
+      <label class="campo"><span>Potrero o lugar</span><input id="nLugar" autocomplete="off" placeholder="Ej. Potrero 3, corral de manejo"></label>
+      <span class="campo" style="margin-bottom:6px"><span>Motivo</span></span>
+      <div class="motivos" id="nMotivo"></div>
+      <div class="dos">
+        <label class="campo"><span>Fecha</span><input id="nFecha" type="date"></label>
+        <label class="campo"><span>Responsable</span><input id="nResp" autocomplete="off" placeholder="Quién dicta"></label>
+      </div>
+      <button class="btn neg" id="bEmpezar" style="width:100%">Empezar a dictar</button>
+    </div>
+    <div class="panel">
+      <h2>Barridos guardados</h2>
+      <div class="lista-b" id="listaB"></div>
+    </div>
+    <div class="panel">
+      <h2>Ajustes</h2>
+      <label class="campo"><span>Cómo se captura</span>
+        <select id="aModo"><option value="voz">Reconocer la voz y llenar la lista</option><option value="audio">Solo grabar audios (se pasan a texto después)</option></select></label>
+      <label class="campo" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="aAudio" style="width:26px;height:26px;min-height:0;accent-color:#151515"> <span style="margin:0;color:var(--ink);font-size:16px">Guardar el audio de cada animal (para escucharlo si hay duda)</span></label>
+      <label class="campo"><span>Acento</span>
+        <select id="aLang"><option value="es-MX">Español de México</option><option value="es-US">Español de Estados Unidos</option><option value="es-ES">Español de España</option></select></label>
+      <button class="btn" id="bAyuda" style="width:100%">Ayuda: cómo dictar y cómo usarla sin internet</button>
+    </div>
+  </section>
+
+  <!-- INFORME -->
+  <section class="vista" id="vInforme">
+    <div class="panel" id="informe"></div>
+  </section>
+
+  <!-- AYUDA -->
+  <section class="vista ayuda" id="vAyuda">
+    <div class="panel">
+      <h2>Para que funcione sin internet</h2>
+      <ol>
+        <li><b>Si instalaste la app de Android (archivo .apk), salta este paso.</b> Si la usas desde Chrome: con internet, abre la app una vez y toca <b>Instalar</b> (o en el menú de Chrome: <b>Agregar a pantalla principal</b>). Desde entonces abre sin internet.</li>
+        <li>Baja el español para reconocer voz sin conexión: abre la app <b>Google</b> → tu foto → <b>Configuración</b> → <b>Voz</b> → <b>Reconocimiento de voz sin conexión</b> → descarga <b>Español (México)</b>. En algunos teléfonos está en <b>Ajustes → Sistema → Idioma → Reconocimiento de voz</b>.</li>
+        <li>Prueba con el teléfono en <b>modo avión</b>: dicta un animal. Si sale bien, ya está lista para el campo.</li>
+        <li>Si en modo avión el micrófono grande no responde, usa el <b>micrófono del teclado</b> en la caja de texto de abajo (el dictado de Gboard también funciona sin internet) y toca <b>Agregar</b>. La app lo interpreta igual.</li>
+      </ol>
+      <p id="diag" style="color:var(--mut)"></p>
+    </div>
+    <div class="panel">
+      <h2>Cómo dictar</h2>
+      <p>Un animal por toque. Di lo que veas, en el orden que salga. Ejemplos:</p>
+      <div class="ej">“vaca quemado ene doscientos veintisiete preñada de cinco meses”<i>Quemado N227 · Vaca · Preñada 5 meses</i></div>
+      <div class="ej">“toro fierro eme efe arete veintiocho diez cuarenta y dos cuarenta y uno sesenta y nueve”<i>Fierro MF · SINIIGA 2810424169 · Toro</i></div>
+      <div class="ej">“becerro blanco sin nada”<i>Becerro · señas: blanco · sin identificación</i></div>
+      <div class="ej">“vaca colorada cara blanca sin arete con becerra al pie”<i>S/S · Vaca · colorada, cara blanca · cría al pie: becerra</i></div>
+      <div class="ej">“vaca cuarenta y cinco vacía flaca cojea”<i>No. control 45 · Vaca · Vacía · Flaca · Cojea</i></div>
+      <div class="ej">“tres becerros prietos sin nada”<i>Cuenta 3 becerros de una vez</i></div>
+      <div class="ej">“vaca pe veintitrés se murió”<i>Quemado P23 · Muerto</i></div>
+      <h3>Palabras que entiende</h3>
+      <ul>
+        <li><b>Identificación:</b> <code>quemado</code> + letra + número · <code>fierro</code> + letras o nombre · <code>arete</code> o <code>siniiga</code> + número · <code>sin arete</code> / <code>ese ese</code> = S/S · un número solo = número de control · <code>sin nada</code> + color y señas.</li>
+        <li><b>Clase:</b> vaca, vaquilla, novilla, becerro, becerra, cría macho/hembra, toro, torete, novillo, buey.</li>
+        <li><b>Estado:</b> si no dices nada queda <b>Presente</b> · <code>se murió</code> · <code>se vendió</code> · <code>no se encontró</code>.</li>
+        <li><b>Palpación:</b> <code>preñada</code> / <code>cargada</code> + meses · <code>vacía</code> / <code>horra</code> · <code>dudosa</code> · <code>parida</code>.</li>
+        <li><b>Otros:</b> <code>condición</code> + número o buena/regular/flaca · <code>peso 350</code> o <code>350 kilos</code> · <code>2 años</code> · <code>con becerro al pie</code> · enferma, coja, herida…</li>
+        <li><b>Varios seguidos:</b> di <code>siguiente</code> entre un animal y otro.</li>
+        <li><b>Corregir:</b> di <code>borra el último</code>, o toca el animal en la lista para cambiar cualquier dato.</li>
+      </ul>
+      <p>Cada dictado guarda también su <b>audio</b>: en la lista toca <b>Escuchar</b> para oírlo tal como se grabó. En Informe puedes bajar todos los audios en un .zip; el Excel trae el nombre del archivo de cada animal.</p>
+      <p>Lo que no entienda lo guarda en <b>Notas</b> y siempre queda el texto que dictaste. Los que salen en amarillo (<b>Revisar</b>) conviene checarlos.</p>
+    </div>
+  </section>
+</main>
+
+<div id="dock">
+  <div class="fila">
+    <input id="txt" placeholder="Escribe o dicta con el teclado" autocomplete="off" enterkeyhint="done">
+    <button class="btn neg" id="bAgregar">Agregar</button>
+  </div>
+  <div class="fila mic-fila">
+    <div class="tog">
+      <label><input type="checkbox" id="tManos"> Manos libres</label>
+      <label><input type="checkbox" id="tVoz" checked> Repetir en voz alta</label>
+    </div>
+    <button id="mic" aria-label="Dictar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
+    <div class="lado"><span id="estado">Listo</span><span id="red"></span></div>
+  </div>
+</div>
+
+<div id="editor" hidden><div class="hoja" id="hoja"></div></div>
+<div id="toast" hidden></div>
+
+<script>/* Intérprete de dictado ganadero (español de México). Sin dependencias, funciona sin internet. */
+const Interprete = (() => {
+  const sinAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ñ/g, 'ñ');
+  const quitaTildes = s => s.toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'ñ');
+
+  /* ---------- números en palabras ---------- */
+  const UNI = {cero:0,uno:1,un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9};
+  const DIEC = {diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,
+    veinte:20,veintiuno:21,veintiun:21,veintiuna:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,
+    veintisiete:27,veintiocho:28,veintinueve:29};
+  const DECE = {treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90};
+  const CENT = {cien:100,ciento:100,doscientos:200,doscientas:200,trescientos:300,trescientas:300,cuatrocientos:400,cuatrocientas:400,
+    quinientos:500,quinientas:500,seiscientos:600,seiscientas:600,setecientos:700,setecientas:700,ochocientos:800,ochocientas:800,
+    novecientos:900,novecientas:900};
+  const esPalNum = w => w in UNI || w in DIEC || w in DECE || w in CENT || w === 'mil';
+
+  /* ---------- letras (para quemados y fierros) ---------- */
+  const LETRA = {a:'A',be:'B',b:'B',ce:'C',c:'C',de:'D',d:'D',e:'E',efe:'F',f:'F',ge:'G',g:'G',hache:'H',h:'H',i:'I',jota:'J',j:'J',
+    ka:'K',k:'K',ele:'L',l:'L',eme:'M',m:'M',ene:'N',n:'N',en:'N','eñe':'Ñ','ñ':'Ñ',o:'O',pe:'P',p:'P',cu:'Q',q:'Q',erre:'R',ere:'R',r:'R',
+    ese:'S',s:'S',te:'T',t:'T',u:'U',uve:'V',ve:'V',v:'V',dobleve:'W',w:'W',equis:'X',x:'X',ye:'Y',y:'Y',zeta:'Z',seta:'Z',z:'Z'};
+  /* letras que se aceptan como quemado aunque no se diga "quemado" (no se confunden con palabras comunes) */
+  const LETRA_SEGURA = new Set(['be','b','ce','c','efe','f','ge','g','hache','h','jota','j','ka','k','ele','l','eme','m','ene','n','eñe','ñ',
+    'pe','p','cu','q','erre','r','te','t','uve','ve','v','dobleve','w','equis','x','zeta','z','d','s']);
+
+  /* ---------- frases de varias palabras -> una ficha ---------- */
+  const FRASES = [
+    ['sin siniiga','§sinsin'],['sin siniga','§sinsin'],['sin arete','§sinsin'],['sin areta','§sinsin'],['sin aretes','§sinsin'],
+    ['sin registro','§sinsin'],['s s','§ss'],['ese ese','§ss'],['s/s','§sinsin'],['ss','§ss'],
+    ['no tiene quemado','§sinquemado'],['no trae quemado','§sinquemado'],['no tiene arete','§sinsin'],['no trae arete','§sinsin'],
+    ['no tiene siniiga','§sinsin'],['no trae siniiga','§sinsin'],['no tiene fierro','§sinfierro'],['no trae fierro','§sinfierro'],
+    ['no tiene nada','§sinnada'],['no trae nada','§sinnada'],['no tiene ninguna marca','§sinnada'],
+    ['sin fierro','§sinfierro'],['sin hierro','§sinfierro'],['sin quemado','§sinquemado'],['sin quemar','§sinquemado'],
+    ['sin nada','§sinnada'],['sin identificacion','§sinnada'],['sin ninguna marca','§sinnada'],['sin marca','§sinnada'],['sin marcas','§sinnada'],
+    ['no se encontro','§noenc'],['no se encuentra','§noenc'],['no esta','§noenc'],['no aparecio','§noenc'],['no aparece','§noenc'],
+    ['no la encontramos','§noenc'],['no lo encontramos','§noenc'],['no se hallo','§noenc'],['no la vimos','§noenc'],['no lo vimos','§noenc'],
+    ['faltante','§noenc'],['falta','§noenc'],['se perdio','§noenc'],
+    ['se murio','§muerto'],['murio','§muerto'],['muerta','§muerto'],['muerto','§muerto'],['osamenta','§muerto'],
+    ['se vendio','§vendido'],['vendida','§vendido'],['vendido','§vendido'],['se vendieron','§vendido'],
+    ['si esta','§presente'],['aqui esta','§presente'],['esta aqui','§presente'],['presente','§presente'],['si se encontro','§presente'],
+    ['i griega','ye'],['doble ve','dobleve'],['doble u','dobleve'],['doble uve','dobleve'],['ve chica','ve'],['ve corta','ve'],['be grande','be'],['be larga','be'],
+    ['cria al pie','§criapie'],['becerro al pie','§criapie_m'],['becerra al pie','§criapie_h'],['con cria','§criapie'],['con su cria','§criapie'],
+    ['con becerro','§criapie_m'],['con su becerro','§criapie_m'],['con becerra','§criapie_h'],['con su becerra','§criapie_h'],
+    ['recien parida','§parida'],['parida','§parida'],['recien pario','§parida'],['pario','§parida'],
+    ['muy flaca','§muyflaca'],['muy flaco','§muyflaca'],['muy gorda','§muygorda'],['muy gordo','§muygorda'],
+    ['numero de control','control'],['num de control','control'],['numero control','control'],['condicion corporal','condicion'],
+    ['numero de arete','arete'],['numero de siniiga','arete'],['numero quemado','quemado'],
+    ['cara blanca','=cara blanca'],['cara pinta','=cara pinta'],['cara negra','=cara negra'],['frente blanca','=frente blanca'],
+    ['patas blancas','=patas blancas'],['pata blanca','=pata blanca'],['lomo blanco','=lomo blanco'],['oreja cortada','=oreja cortada'],
+    ['oreja rajada','=oreja rajada'],['cola cortada','=cola cortada'],['sin oreja','=sin oreja'],['sin cuernos','=sin cuernos'],
+    ['y medio','§ymedio'],['y media','§ymedio'],
+    ['kilos','kilos'],['kilogramos','kilos'],['kg','kilos'],['kgs','kilos'],['kilo','kilos'],
+  ].map(([f, c]) => [f.split(' '), c]);
+  FRASES.sort((a, b) => b[0].length - a[0].length);
+
+  const CLASE = {
+    vaca:['Vaca','H'],vacas:['Vaca','H',1],vaquilla:['Vaquilla','H'],vaquillas:['Vaquilla','H',1],vaquillona:['Vaquilla','H'],vaquillonas:['Vaquilla','H',1],
+    novilla:['Novilla','H'],novillas:['Novilla','H',1],novillona:['Novilla','H'],becerra:['Becerra','H'],becerras:['Becerra','H',1],
+    becerro:['Becerro','M'],becerros:['Becerro','M',1],cria:['Cría',''],crias:['Cría','',1],toro:['Toro','M'],toros:['Toro','M',1],
+    torete:['Torete','M'],toretes:['Torete','M',1],novillo:['Novillo','M'],novillos:['Novillo','M',1],semental:['Toro','M'],
+    sementales:['Toro','M',1],buey:['Buey','M'],bueyes:['Buey','M',1],
+  };
+  const SENAS = new Set(['blanco','blanca','blancos','blancas','negro','negra','negros','negras','prieto','prieta','colorado','colorada','colorados','coloradas',
+    'rojo','roja','rojos','rojas','gris','grises','pinto','pinta','pintos','pintas','bayo','baya','cafe','barroso','barrosa','hosco','hosca','josco','josca',
+    'cenizo','ceniza','canelo','canela','amarillo','amarilla','moro','mora','mocho','mocha','mochos','mochas','cornudo','cornuda','cachuda','cachudo',
+    'brahman','brangus','angus','charolais','charolay','suizo','suiza','beefmaster','simmental','cebu','cruzado','cruzada','cruza','registrado','registrada','comercial']);
+  [...SENAS].forEach(x => { if (!/s$/.test(x)) { SENAS.add(x + 's'); if (/[^aeiou]$/.test(x)) SENAS.add(x + 'es'); } });
+  const SALUD = {enferma:'Enferma',enfermo:'Enfermo',herida:'Herida',herido:'Herido',coja:'Coja',cojo:'Cojo',cojea:'Cojea',cojeando:'Cojea',
+    renga:'Renga',rengo:'Rengo',lastimada:'Lastimada',lastimado:'Lastimado',gusanera:'Gusanera',gusano:'Gusanera',mastitis:'Mastitis',
+    garrapata:'Garrapata',garrapatas:'Garrapata',diarrea:'Diarrea',tos:'Tos',ciega:'Ciega',tuerta:'Tuerta',tuerto:'Tuerto',hinchada:'Hinchada',
+    abortada:'Abortó',aborto:'Abortó',abortó:'Abortó',lactando:'Lactando',seca:'Seca'};
+  const PRENADA = new Set(['preñada','prenada','preñado','cargada','gestante','positiva','preñe','preñez']);
+  const VACIA = new Set(['vacia','vacio','horra','jorra','negativa','vacias','horras']);
+  const DUDOSA = new Set(['dudosa','duda','revisar','repalpar']);
+  const KW_QUEM = new Set(['quemado','quemada','quemados']);
+  const KW_FIERRO = new Set(['fierro','hierro','fierros']);
+  const KW_SIN = new Set(['siniiga','siniga','sinniga','seniga','sinigan','siniigas','arete','areta','aretes','§ss']);
+  const KW_CTRL = new Set(['control','numero','num','nro']);
+  const RELLENO = new Set(['el','la','los','las','un','una','unos','unas','es','de','del','con','y','que','este','esta','eh','pues','bueno','a','al','ok','okay',
+    'mmm','ah','o','su','sus','se','le','lo','trae','tiene','tienen','nada','ese','esa','son','ya','otra','otro','mas','muy','como','tipo','pero','en','por',
+    'anota','anotale','ponle','pon','apunta','apuntale','dice','tenemos','hay','aqui','si','e','animal','ganado','numero','y','para']);
+  const UNIDAD = new Set(['meses','mes','años','año','anos','ano','kilos','condicion']);
+
+  function tokenizar(texto) {
+    let t = ' ' + texto.toLowerCase() + ' ';
+    t = t.replace(/s\s*\/\s*s/g, ' s/s ')
+         .replace(/(\d)[,.](?=\d{3}(\D|$))/g, '$1')             // 2,810 -> 2810
+         .replace(/(\d)\s*-\s*(\d)/g, '$1 $2')
+         .replace(/\b([a-zñ]{1,2})\s*-\s*(\d)/gi, '$1$2')         // N-227 -> N227
+         .replace(/[¿?¡!,;:"“”()\[\]]/g, ' ')
+         .replace(/\.(?!\d)/g, ' ');
+    const crudos = t.split(/\s+/).filter(Boolean);
+    const toks = crudos.map(w => ({s: w, w: quitaTildes(w)}));
+    /* frases */
+    const out = [];
+    for (let i = 0; i < toks.length;) {
+      let hit = null;
+      for (const [f, c] of FRASES) {
+        if (i + f.length <= toks.length && f.every((p, k) => toks[i + k].w === p)) { hit = [f.length, c]; break; }
+      }
+      if (hit) { out.push({s: toks.slice(i, i + hit[0]).map(x => x.s).join(' '), w: hit[1]}); i += hit[0]; }
+      else { out.push(toks[i]); i++; }
+    }
+    /* números en palabras -> fichas numéricas */
+    const res = [];
+    for (let i = 0; i < out.length;) {
+      const w = out[i].w;
+      if (/^\d+(\.\d+)?$/.test(w)) { res.push({s: out[i].s, w, num: w}); i++; continue; }
+      if ((w === 'un' || w === 'una') && !(i + 1 < out.length && (esPalNum(out[i + 1].w) || out[i + 1].w === 'mil'))) {
+        // artículo ("una vaca"), salvo que vaya antes de una palabra de cantidad como "kilos"/"meses"/"año"
+        const sig = out[i + 1] && out[i + 1].w;
+        if (!(sig && UNIDAD.has(sig))) { res.push(out[i]); i++; continue; }
+      }
+      const p = leerNumero(out, i);
+      if (p) { res.push({s: out.slice(i, i + p.len).map(x => x.s).join(' '), w: String(p.v), num: String(p.v)}); i += p.len; continue; }
+      res.push(out[i]); i++;
+    }
+    /* "cinco y medio" */
+    for (let i = 0; i < res.length - 1; i++) if (res[i].num && res[i + 1].w === '§ymedio') {
+      res[i].num = String(+res[i].num + 0.5); res[i].w = res[i].num; res[i].s += ' ' + res[i + 1].s; res.splice(i + 1, 1);
+    }
+    return res;
+  }
+  function menorMil(t, i) {
+    let j = i, v = 0, ok = false;
+    if (j < t.length && t[j].w in CENT) { v += CENT[t[j].w]; j++; ok = true; }
+    if (j < t.length && t[j].w in DECE) {
+      v += DECE[t[j].w]; j++; ok = true;
+      if (j + 1 < t.length && t[j].w === 'y' && t[j + 1].w in UNI && UNI[t[j + 1].w] > 0) { v += UNI[t[j + 1].w]; j += 2; }
+    } else if (j < t.length && t[j].w in DIEC) { v += DIEC[t[j].w]; j++; ok = true; }
+    else if (j < t.length && t[j].w in UNI && !(ok && t[j].w === 'cero')) { v += UNI[t[j].w]; j++; ok = true; }
+    return ok ? {v, len: j - i} : null;
+  }
+  function leerNumero(t, i) {
+    if (t[i].w === 'mil') { const b = (i + 1 < t.length) ? menorMil(t, i + 1) : null; return {v: 1000 + (b ? b.v : 0), len: 1 + (b ? b.len : 0)}; }
+    const a = menorMil(t, i); if (!a) return null;
+    const j = i + a.len;
+    if (j < t.length && t[j].w === 'mil' && a.v > 0 && a.v < 1000) {
+      const b = (j + 1 < t.length) ? menorMil(t, j + 1) : null;
+      return {v: a.v * 1000 + (b ? b.v : 0), len: a.len + 1 + (b ? b.len : 0)};
+    }
+    return a;
+  }
+
+  const esClase = w => w in CLASE;
+  const esEstado = w => ['§presente','§muerto','§vendido','§noenc'].includes(w);
+  const esClave = w => KW_QUEM.has(w) || KW_FIERRO.has(w) || KW_SIN.has(w) || KW_CTRL.has(w) || w.startsWith('§') || esClase(w) ||
+    PRENADA.has(w) || VACIA.has(w) || w in SALUD || w === 'peso' || w === 'condicion';
+  const alfanum = w => /^[a-zñ]{1,2}\d{1,5}$/.test(w);
+  const titulo = s => s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+
+  /* ---------- interpretar un segmento ---------- */
+  function interpretarSegmento(texto) {
+    const T = tokenizar(texto);
+    const used = new Array(T.length).fill(false);
+    const r = {cant: 1, quemado: '', fierro: '', siniiga: '', control: '', senas: [], clase: '', sexo: '', estado: '', palp: '', meses: '',
+      cond: '', peso: '', edad: '', cria: '', salud: [], notas: '', texto: texto.trim(), avisos: []};
+    const w = i => (i >= 0 && i < T.length) ? T[i].w : '';
+    const nextLibre = (i, saltar) => { while (i < T.length && (used[i] || (saltar && saltar.has(T[i].w)))) i++; return i; };
+    const SALTO = new Set(['el','la','es','con','numero','num','su','de','del','tiene','trae','tipo']);
+
+    /* SINIIGA */
+    for (let i = 0; i < T.length; i++) {
+      if (used[i]) continue;
+      if (w(i) === '§sinsin') { r.siniiga = 'S/S'; used[i] = true; continue; }
+      if (KW_SIN.has(w(i))) {
+        let j = nextLibre(i + 1, SALTO), dig = '', k = j;
+        while (k < T.length && T[k].num && !used[k] && dig.length < 10 && !UNIDAD.has(w(k + 1))) { dig += T[k].num.replace('.', ''); k++; }
+        if (dig) { r.siniiga = dig; for (let x = i; x < k; x++) used[x] = true; }
+        else if (w(i) === '§ss') { r.siniiga = 'S/S'; used[i] = true; }
+        else if (w(i) === 'arete' || w(i) === 'aretes') { /* "arete amarillo", se queda como nota */ }
+        else used[i] = true;
+      }
+    }
+    /* Quemado */
+    const tomarQuemado = (j, conClave) => {
+      if (j >= T.length) return 0;
+      const a = w(j);
+      if (alfanum(a)) { r.quemado = a.toUpperCase(); return 1; }
+      let letras = '', k = j;
+      while (k < T.length && k - j < 2 && (LETRA[w(k)] && (conClave || LETRA_SEGURA.has(w(k))))) { letras += LETRA[w(k)]; k++; }
+      if (letras && T[k] && T[k].num && !UNIDAD.has(w(k + 1))) { r.quemado = letras + T[k].num; return k - j + 1; }
+      if (conClave && !letras && T[j].num && !UNIDAD.has(w(j + 1))) { r.quemado = T[j].num; r.avisos.push('Quemado sin letra'); return 1; }
+      if (conClave && letras && !T[k]?.num) { r.quemado = letras; r.avisos.push('Quemado sin número'); return k - j; }
+      return 0;
+    };
+    for (let i = 0; i < T.length && !r.quemado; i++) {
+      if (used[i]) continue;
+      if (w(i) === '§sinquemado') { used[i] = true; continue; }
+      if (KW_QUEM.has(w(i))) {
+        const j = nextLibre(i + 1, SALTO); const n = tomarQuemado(j, true);
+        used[i] = true; for (let x = j; x < j + n; x++) used[x] = true;
+      }
+    }
+    /* Fierro */
+    for (let i = 0; i < T.length; i++) {
+      if (used[i]) continue;
+      if (w(i) === '§sinfierro') { used[i] = true; if (!r.fierro) r.fierro = 'Sin fierro'; continue; }
+      if (KW_FIERRO.has(w(i))) {
+        used[i] = true;
+        let j = i + 1; while (j < T.length && ['de','del','con','el','la','es'].includes(w(j))) { used[j] = true; j++; }
+        const partes = []; let k = j;
+        while (k < T.length && k - j < 3 && !used[k] && !esClave(w(k)) && !(SENAS.has(w(k)) && partes.length) && !(T[k].num && UNIDAD.has(w(k + 1)))) {
+          if (RELLENO.has(w(k)) && !LETRA[w(k)]) break;
+          partes.push(T[k]); k++;
+        }
+        if (partes.length) {
+          const todasLetras = partes.every(p => LETRA[p.w] || /^[a-z]{2,3}$/.test(p.w) && !/[aeiou]/.test(p.w) || p.num);
+          r.fierro = todasLetras ? partes.map(p => p.num || LETRA[p.w] || p.w.toUpperCase()).join('') : titulo(partes.map(p => p.s).join(' '));
+          for (let x = j; x < k; x++) used[x] = true;
+        } else r.fierro = 'Sí (sin dato)';
+      }
+    }
+    /* Control */
+    for (let i = 0; i < T.length && !r.control; i++) {
+      if (used[i] || !KW_CTRL.has(w(i))) continue;
+      const j = nextLibre(i + 1, new Set(['de','el','es']));
+      if (j < T.length && T[j].num && !UNIDAD.has(w(j + 1))) { r.control = T[j].num; used[i] = used[j] = true; }
+      else if (!r.quemado && j < T.length) { const n = tomarQuemado(j, false); if (n) { used[i] = true; for (let x = j; x < j + n; x++) used[x] = true; } }
+    }
+    /* Unidades: meses, años, kilos, peso, condición */
+    const hayPrenada = T.some(t => PRENADA.has(t.w));
+    for (let i = 0; i < T.length; i++) {
+      if (used[i]) continue;
+      const a = w(i);
+      if (T[i].num && (w(i + 1) === 'meses' || w(i + 1) === 'mes')) {
+        let gest = hayPrenada;
+        let val = T[i].num; if (w(i + 2) === '§ymedio') { val = String(+val + 0.5); used[i + 2] = true; }
+        if (gest) { r.meses = val; } else r.edad = val + ' meses';
+        used[i] = used[i + 1] = true;
+      } else if (T[i].num && ['años','año','anos','ano'].includes(w(i + 1))) {
+        r.edad = T[i].num + (T[i].num === '1' ? ' año' : ' años'); used[i] = used[i + 1] = true;
+      } else if (T[i].num && w(i + 1) === 'kilos') { r.peso = T[i].num; used[i] = used[i + 1] = true; }
+      else if ((a === 'peso' || a === 'pesa' || a === 'pesando') && T[i + 1] && T[i + 1].num) { r.peso = T[i + 1].num; used[i] = used[i + 1] = true; if (w(i + 2) === 'kilos') used[i + 2] = true; }
+      else if (a === 'condicion') {
+        used[i] = true; const j = nextLibre(i + 1, new Set(['de','es','en']));
+        if (T[j] && T[j].num) { r.cond = T[j].num; used[j] = true; }
+        else if (T[j]) {
+          const m = {buena:'Buena',bueno:'Buena',buenas:'Buena',regular:'Regular',mala:'Mala',malo:'Mala',flaca:'Flaca',flaco:'Flaca',gorda:'Gorda',gordo:'Gorda',excelente:'Gorda',bien:'Buena'}[w(j)];
+          if (m) { r.cond = m; used[j] = true; }
+        }
+      }
+    }
+    for (let i = 0; i < T.length; i++) {
+      if (used[i]) continue;
+      const a = w(i);
+      const m = {flaca:'Flaca',flaco:'Flaca',flaquita:'Flaca',flaquito:'Flaca',regular:'Regular',gorda:'Gorda',gordo:'Gorda',gordita:'Gorda',gordito:'Gorda',
+        '§muyflaca':'Muy flaca','§muygorda':'Muy gorda'}[a];
+      if (m && !r.cond) { r.cond = m; used[i] = true; }
+      if ((a === 'buena' || a === 'bueno' || a === 'bien') && (w(i - 1) === 'en' || w(i + 1) === 'condicion' || w(i + 1) === 'de' && w(i + 2) === 'carnes') && !r.cond) { r.cond = 'Buena'; used[i] = true; }
+    }
+    /* Clase, cantidad, cría al pie, señas */
+    for (let i = 0; i < T.length; i++) {
+      if (used[i]) continue;
+      const a = w(i);
+      if (a.startsWith('§criapie')) {
+        used[i] = true;
+        const sx = a.endsWith('_m') ? 'Becerro' : a.endsWith('_h') ? 'Becerra' : 'Cría';
+        const cs = []; let k = i + 1;
+        if (sx === 'Cría' && (w(k) === 'macho' || w(k) === 'hembra')) { cs.push(w(k)); used[k] = true; k++; }
+        while (k < T.length && !used[k] && (SENAS.has(w(k)) || w(k).startsWith('='))) { cs.push(T[k].w.startsWith('=') ? T[k].w.slice(1) : T[k].s); used[k] = true; k++; }
+        if (w(k) === 'al' && w(k + 1) === 'pie') { used[k] = used[k + 1] = true; }
+        r.cria = [sx, ...cs].join(' ');
+        continue;
+      }
+      if (esClase(a)) {
+        const c = CLASE[a];
+        if (!r.clase) {
+          r.clase = c[0]; r.sexo = c[1]; used[i] = true;
+          if (c[2] && i > 0 && T[i - 1].num && !used[i - 1] && +T[i - 1].num > 1 && +T[i - 1].num < 500) { r.cant = +T[i - 1].num; used[i - 1] = true; }
+          if (w(i + 1) === 'macho') { r.sexo = 'M'; used[i + 1] = true; if (r.clase === 'Cría') r.clase = 'Becerro'; }
+          if (w(i + 1) === 'hembra') { r.sexo = 'H'; used[i + 1] = true; if (r.clase === 'Cría') r.clase = 'Becerra'; }
+          if (w(i + 1) === 'seca') { r.salud.push('Seca'); used[i + 1] = true; }
+        } else if (c[0] === r.clase) { used[i] = true;
+        } else if (!r.cria && (w(i + 1) === 'al' || w(i - 1) === 'con')) {
+          r.cria = c[0]; used[i] = true; if (w(i - 1) === 'con') used[i - 1] = true;
+        }
+        continue;
+      }
+      if (a === 'macho' && !r.sexo) { r.sexo = 'M'; used[i] = true; continue; }
+      if (a === 'hembra' && !r.sexo) { r.sexo = 'H'; used[i] = true; continue; }
+      if (SENAS.has(a)) { r.senas.push(T[i].s); used[i] = true; continue; }
+      if (a.startsWith('=')) { r.senas.push(a.slice(1)); used[i] = true; continue; }
+      if (a === '§sinnada') { used[i] = true; r.sinNada = true; continue; }
+      if (esEstado(a)) {
+        r.estado = {'§presente':'Presente','§muerto':'Muerto','§vendido':'Vendido','§noenc':'No encontrado'}[a]; used[i] = true; continue;
+      }
+      if ((a === 'esta' || a === 'aqui') && !esClase(w(i + 1)) && !r.estado) { r.estado = 'Presente'; used[i] = true; continue; }
+      if (PRENADA.has(a)) { r.palp = 'Preñada'; used[i] = true; continue; }
+      if (VACIA.has(a)) { r.palp = 'Vacía'; used[i] = true; continue; }
+      if (DUDOSA.has(a)) { r.palp = 'Dudosa'; used[i] = true; continue; }
+      if (a === '§parida') { r.palp = r.palp || 'Parida'; used[i] = true; continue; }
+      if (a in SALUD) { if (!r.salud.includes(SALUD[a])) r.salud.push(SALUD[a]); used[i] = true; continue; }
+    }
+    /* "de 5" después de preñada sin decir "meses" */
+    if (r.palp === 'Preñada' && !r.meses) {
+      for (let i = 0; i < T.length; i++) if (!used[i] && T[i].num && w(i - 1) === 'de' && +T[i].num <= 9.5) { r.meses = T[i].num; used[i] = used[i - 1] = true; break; }
+    }
+    /* Quemado sin decir "quemado": N227, "ene 227", "en 227" */
+    if (!r.quemado) {
+      for (let i = 0; i < T.length && !r.quemado; i++) {
+        if (used[i]) continue;
+        if (alfanum(w(i))) { r.quemado = w(i).toUpperCase(); used[i] = true; break; }
+        if ((LETRA_SEGURA.has(w(i)) || w(i) === 'en') && T[i + 1] && T[i + 1].num && !used[i + 1] && !UNIDAD.has(w(i + 2)) && T[i + 1].num.length <= 5) {
+          r.quemado = LETRA[w(i)] + T[i + 1].num; used[i] = used[i + 1] = true;
+        }
+      }
+    }
+    /* Número largo sin palabra clave -> SINIIGA */
+    if (!r.siniiga) {
+      for (let i = 0; i < T.length; i++) {
+        if (used[i] || !T[i].num) continue;
+        let dig = '', k = i; while (k < T.length && T[k].num && !used[k] && dig.length < 10 && !UNIDAD.has(w(k + 1))) { dig += T[k].num; k++; }
+        if (dig.length >= 8) { r.siniiga = dig; for (let x = i; x < k; x++) used[x] = true; break; }
+      }
+    }
+    /* Número solo -> número de control */
+    if (!r.control) {
+      for (let i = 0; i < T.length; i++) {
+        if (used[i] || !T[i].num || T[i].num.includes('.')) continue;
+        if (T[i].num.length <= 6 && !UNIDAD.has(w(i + 1))) { r.control = T[i].num; used[i] = true; break; }
+      }
+    }
+    /* lo que sobra -> notas */
+    const sobra = T.filter((t, i) => !used[i] && !RELLENO.has(t.w) && !t.w.startsWith('§')).map(t => t.s);
+    r.notas = sobra.join(' ').trim();
+    if (r.siniiga && r.siniiga !== 'S/S' && r.siniiga.length !== 10) r.avisos.push('SINIIGA con ' + r.siniiga.length + ' dígitos');
+    const fierroId = r.fierro && r.fierro !== 'Sin fierro';
+    if (!r.quemado && !r.siniiga && !fierroId && !r.control && !r.senas.length && !r.sinNada && !r.clase) r.avisos.push('No se entendió el animal');
+    else if (!r.quemado && !(r.siniiga && r.siniiga !== 'S/S') && !fierroId && !r.control && !r.senas.length && !r.sinNada) r.avisos.push('Sin identificación');
+    r.senas = [...new Set(r.senas)];
+    delete r.sinNada;
+    return r;
+  }
+
+  const puntaje = r => ['quemado','fierro','siniiga','control','clase','estado','palp','meses','cond','peso','edad','cria'].filter(k => r[k]).length
+    + r.senas.length * 0.5 + r.salud.length * 0.5 - r.avisos.length * 1.5 - (r.notas ? r.notas.split(' ').length * 0.3 : 0);
+
+  /* Divide "vaca N227 preñada, siguiente, toro P23" en varios animales. Devuelve {cmd} o {animales:[...]} */
+  function interpretar(texto) {
+    const n = quitaTildes(texto).replace(/[.,;!¡?¿]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/^(borra|borrar|borrale|elimina|eliminar|quita|quitar|cancela|cancelar|deshacer|deshaz)( (el|la|lo))?( (ultimo|ultima|anterior|eso))?$/.test(n)) return {cmd: 'borrar'};
+    const partes = texto.split(/\b(?:siguiente|sig\.?|otro animal|el que sigue|la que sigue)\b/i).map(s => s.trim()).filter(s => s.replace(/[\s.,]/g, ''));
+    return {animales: partes.map(interpretarSegmento)};
+  }
+  /* Elige la mejor entre las alternativas que da el reconocedor */
+  function mejorAlternativa(textos) {
+    let mejor = null;
+    textos.forEach((t, idx) => {
+      if (!t || !t.trim()) return;
+      const r = interpretar(t);
+      if (r.cmd) { if (!mejor || idx === 0) mejor = {r, p: 99, t}; return; }
+      const p = r.animales.reduce((s, a) => s + puntaje(a), 0) / Math.max(1, r.animales.length) - idx * 0.4;
+      if (!mejor || p > mejor.p) mejor = {r, p, t};
+    });
+    return mejor;
+  }
+  return {interpretar, interpretarSegmento, mejorAlternativa, tokenizar};
+})();
+if (typeof module !== 'undefined') module.exports = Interprete;
+</script>
+<script>/* Generadores de Excel (.xlsx) y PDF tamaño oficio, sin librerías externas. */
+const Archivos = (() => {
+  /* ---------- ZIP (sin compresión) ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files, tipo) {
+    const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+    for (const f of files) {
+      const nombre = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, nombre.length, true); h.setUint16(28, 0, true);
+      partes.push(new Uint8Array(h.buffer), nombre, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, nombre.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nombre);
+      off += 30 + nombre.length + data.length;
+    }
+    const tamC = central.reduce((s, x) => s + x.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, tamC, true); e.setUint32(16, off, true);
+    return new Blob([...partes, ...central, new Uint8Array(e.buffer)], {type: tipo || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+
+  /* ---------- XLSX ---------- */
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; };
+  /* estilos: 0 normal, 1 encabezado, 2 celda, 3 celda alterna, 4 título, 5 negrita, 6 por revisar, 7 total */
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="15"/><name val="Calibri"/></font></fonts>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F8"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="8"><xf/>
+<xf fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center" horizontal="center"/></xf>
+<xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fillId="3" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="3" applyFont="1"/><xf fontId="1" applyFont="1"/>
+<xf fillId="4" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="1" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  function hoja(filas, opt = {}) {
+    /* filas: arreglo de arreglos; celda = valor o {v, s} */
+    let xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`;
+    if (opt.congelar) xml += `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opt.congelar}" topLeftCell="A${opt.congelar + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
+    if (opt.anchos) xml += '<cols>' + opt.anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+    xml += '<sheetData>';
+    filas.forEach((f, r) => {
+      xml += `<row r="${r + 1}">`;
+      f.forEach((c, k) => {
+        if (c === null || c === undefined || c === '') { if (c && c.s) xml += `<c r="${col(k)}${r + 1}" s="${c.s}"/>`; return; }
+        const o = (typeof c === 'object') ? c : {v: c};
+        const ref = col(k) + (r + 1), s = o.s ? ` s="${o.s}"` : '';
+        if (o.v === '' || o.v === null || o.v === undefined) { xml += `<c r="${ref}"${s}/>`; return; }
+        if (typeof o.v === 'number' && isFinite(o.v)) xml += `<c r="${ref}"${s}><v>${o.v}</v></c>`;
+        else xml += `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(o.v)}</t></is></c>`;
+      });
+      xml += '</row>';
+    });
+    xml += '</sheetData>';
+    if (opt.filtro) xml += `<autoFilter ref="${opt.filtro}"/>`;
+    if (opt.unir) xml += `<mergeCells count="${opt.unir.length}">` + opt.unir.map(u => `<mergeCell ref="${u}"/>`).join('') + '</mergeCells>';
+    xml += `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="5" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    return xml;
+  }
+  function xlsx(hojas) {
+    const n = hojas.length;
+    return zip([
+      {name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hojas.map((h, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
+      {name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+      {name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${hojas.map((h, i) => `<sheet name="${esc(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${hojas.some(h => h.filtro) ? '<definedNames>' + hojas.map((h, i) => h.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(h.nombre)}'!${h.filtro.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join('') + '</definedNames>' : ''}</workbook>`},
+      {name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((h, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+      {name: 'xl/styles.xml', data: STYLES},
+      ...hojas.map((h, i) => ({name: `xl/worksheets/sheet${i + 1}.xml`, data: hoja(h.filas, h)})),
+    ]);
+  }
+
+  /* ---------- PDF (Helvetica, WinAnsi) ---------- */
+  const W = {"Helvetica": [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 761, 556, 556, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500], "Helvetica-Bold": [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 761, 556, 556, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556]};
+  const WIN = {'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
+  const cod = ch => { const c = ch.charCodeAt(0); if (c < 32) return 32; if (c < 256) return c; return WIN[ch] || 63; };
+  const ancho = (s, tam, neg) => { const t = W[neg ? 'Helvetica-Bold' : 'Helvetica']; let w = 0; for (const ch of String(s)) { const c = cod(ch); w += (c >= 32 ? t[c - 32] : 278) || 556; } return w * tam / 1000; };
+  const pstr = s => '(' + Array.from(String(s)).map(ch => { const c = cod(ch); const x = String.fromCharCode(c); return x === '(' || x === ')' || x === '\\' ? '\\' + x : x; }).join('') + ')';
+  function envolver(texto, tam, neg, max) {
+    const lineas = [];
+    for (const parrafo of String(texto || '').split('\n')) {
+      let l = '';
+      for (const pal of parrafo.split(/\s+/).filter(Boolean)) {
+        const prueba = l ? l + ' ' + pal : pal;
+        if (ancho(prueba, tam, neg) <= max) l = prueba;
+        else { if (l) lineas.push(l); let p = pal; while (ancho(p, tam, neg) > max) { let k = p.length; while (k > 1 && ancho(p.slice(0, k), tam, neg) > max) k--; lineas.push(p.slice(0, k)); p = p.slice(k); } l = p; }
+      }
+      lineas.push(l);
+    }
+    return lineas.length ? lineas : [''];
+  }
+  class PDF {
+    constructor() { this.pw = 612; this.ph = 963.78; /* oficio 8.5 x 13.385 in (216 x 340 mm) */ this.paginas = []; this.nueva(); }
+    nueva() { this.ops = []; this.paginas.push(this.ops); }
+    texto(x, y, s, tam = 12, neg = false) { this.ops.push(`BT /${neg ? 'F2' : 'F1'} ${tam} Tf 1 0 0 1 ${x.toFixed(2)} ${(this.ph - y).toFixed(2)} Tm ${pstr(s)} Tj ET`); }
+    textoDer(xd, y, s, tam, neg) { this.texto(xd - ancho(s, tam, neg), y, s, tam, neg); }
+    textoCentro(xc, y, s, tam, neg) { this.texto(xc - ancho(s, tam, neg) / 2, y, s, tam, neg); }
+    linea(x1, y1, x2, y2, g = 0, w = 0.8) { this.ops.push(`${g} G ${w} w ${x1.toFixed(2)} ${(this.ph - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.ph - y2).toFixed(2)} l S`); }
+    caja(x, y, w, h, gris = 0.88, borde = true) { this.ops.push(`${gris} g ${x.toFixed(2)} ${(this.ph - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${borde ? 'B' : 'f'} 0 g 0 G`); }
+    blob() {
+      const objs = [];
+      const add = s => { objs.push(s); return objs.length; };
+      add('<< /Type /Catalog /Pages 2 0 R >>');
+      add('PAGES');
+      add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+      add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+      const kids = [];
+      for (const ops of this.paginas) {
+        const cont = ops.join('\n');
+        const c = add(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
+        kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.pw} ${this.ph}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R >>`));
+      }
+      objs[1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+      let out = '%PDF-1.4\n%âãÏÓ\n'; const offs = [];
+      objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+      const xref = out.length;
+      out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+      out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+      const b = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) b[i] = out.charCodeAt(i) & 0xFF;
+      return new Blob([b], {type: 'application/pdf'});
+    }
+  }
+  return {xlsx, PDF, ancho, envolver, zip};
+})();
+if (typeof module !== 'undefined') module.exports = Archivos;
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RANCHOS = ['Molino del Rey','Los Framboyanes','La Huérfana','El Cedrito','La Candelaria','El Médico','Noria San Juan','El Contadero','San Ángel'];
+const MOTIVOS = ['Barrido','Inventario','Palpado','Venta','Embarque','Destete','Vacunación','Otro'];
+const CLASES = ['','Vaca','Vaquilla','Novilla','Becerra','Becerro','Cría','Toro','Torete','Novillo','Buey'];
+const ESTADOS = ['Presente','Muerto','Vendido','No encontrado'];
+const PALPS = ['','Preñada','Vacía','Dudosa','Parida'];
+const CLAVE = 'barridoVoz.v1';
+
+/* ---------- datos ---------- */
+let D = {barridos: [], actual: null, aj: {modo: 'voz', lang: 'es-MX', manos: false, voz: true, audio: true}};
+try { const x = JSON.parse(localStorage.getItem(CLAVE)); if (x && x.barridos) D = Object.assign(D, x); } catch (e) {}
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(D)); } catch (e) { toast('No se pudo guardar en el teléfono'); } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const B = () => D.barridos.find(b => b.id === D.actual);
+const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const fechaTxt = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${+d} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][m - 1]} ${y}`; };
+
+const NAT = window.AndroidVoz || null;   /* puente de la app de Android */
+const aB64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+/* audios en IndexedDB (y, en la app de Android, archivos .wav del teléfono con clave "nat:") */
+const idb = new Promise(res => { try { const r = indexedDB.open('barridoVozAudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+const audioPut = async (k, blob) => { const db = await idb; if (!db) return; return new Promise(r => { const t = db.transaction('a', 'readwrite'); t.objectStore('a').put(blob, k); t.oncomplete = r; t.onerror = r; }); };
+const audioDel = async k => { const db = await idb; if (!db || !k) return; return new Promise(r => { const t = db.transaction('a', 'readwrite'); t.objectStore('a').delete(k); t.oncomplete = r; t.onerror = r; }); };
+const audioEnUso = k => D.barridos.some(b => b.animales.some(a => a.audio === k));
+const limpiarAudio = k => { if (!k || audioEnUso(k)) return; if (k.startsWith('nat:')) { try { NAT && NAT.borrarAudio(k.slice(4)); } catch (e) {} } else audioDel(k); };
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+const audioGet = async k => { if (k && k.startsWith('nat:')) { try { const r = await fetch('/audios/' + k.slice(4)); return r.ok ? await r.blob() : null; } catch (e) { return null; } } const db = await idb; if (!db) return null; return new Promise(r => { const q = db.transaction('a').objectStore('a').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); };
+
+/* ---------- textos de cada animal ---------- */
+const idPrincipal = a => a.quemado || (a.control ? 'No. ' + a.control : '') || (a.siniiga && a.siniiga !== 'S/S' ? a.siniiga : '') ||
+  (a.fierro && a.fierro !== 'Sin fierro' ? 'Fierro ' + a.fierro : '') || (a.senas && a.senas.length ? a.senas.join(' ') : '') || (a.audio && !a.texto ? 'Audio sin pasar a texto' : 'Sin identificar');
+const tipoId = a => { const t = []; if (a.quemado) t.push('Quemado'); if (a.control) t.push('No. control'); if (a.siniiga && a.siniiga !== 'S/S') t.push('SINIIGA');
+  if (a.fierro && a.fierro !== 'Sin fierro') t.push('Fierro'); if (!t.length) t.push(a.senas && a.senas.length ? 'Solo señas' : 'Sin identificación'); return t.join(', '); };
+const idCompleto = a => [a.quemado, a.control && 'No. ' + a.control, a.siniiga && (a.siniiga === 'S/S' ? 'S/S' : 'SINIIGA ' + a.siniiga),
+  a.fierro && (a.fierro === 'Sin fierro' ? 'Sin fierro' : 'Fierro ' + a.fierro)].filter(Boolean).join(' · ') || (a.senas && a.senas.length ? 'Sin ident.: ' + a.senas.join(', ') : 'Sin identificación');
+const tieneId = a => !!(a.quemado || a.control || (a.siniiga && a.siniiga !== 'S/S') || (a.fierro && a.fierro !== 'Sin fierro'));
+const observ = a => [a.senas && a.senas.length && tieneId(a) ? a.senas.join(', ') : '', a.cria && 'Cría al pie: ' + a.cria, a.cond && 'Condición ' + a.cond,
+  a.peso && a.peso + ' kg', a.edad, ...(a.salud || []), a.notas].filter(Boolean).join('; ');
+const palpTxt = a => a.palp ? a.palp + (a.meses ? ' ' + a.meses + ' m' : '') : '';
+const avisos = a => {
+  const v = [...(a.avisos || [])];
+  if (a.audio && !a.texto) v.push('Audio sin pasar a texto');
+  return v;
+};
+function recalcAvisos(a) {
+  const v = [];
+  if (a.siniiga && a.siniiga !== 'S/S' && String(a.siniiga).length !== 10) v.push('SINIIGA con ' + String(a.siniiga).length + ' dígitos');
+  if (a.quemado && /^\d+$/.test(a.quemado)) v.push('Quemado sin letra');
+  const fid = a.fierro && a.fierro !== 'Sin fierro';
+  if (!a.quemado && !(a.siniiga && a.siniiga !== 'S/S') && !fid && !a.control && !(a.senas || []).length && !a.clase && a.texto) v.push('No se entendió el animal');
+  a.avisos = v;
+}
+const hablado = a => [a.cant > 1 ? a.cant : '', a.clase && (a.cant > 1 ? a.clase.toLowerCase() + 's' : a.clase.toLowerCase()), a.quemado && 'quemado ' + a.quemado.replace(/^([A-ZÑ]+)/, m => m.split('').join(' ') + ' '),
+  a.control && 'número ' + a.control, a.siniiga && a.siniiga !== 'S/S' && 'arete terminación ' + String(a.siniiga).slice(-4).split('').join(' '),
+  a.siniiga === 'S/S' && 'sin arete', a.fierro && a.fierro !== 'Sin fierro' && 'fierro ' + a.fierro, a.senas && a.senas.join(' '),
+  a.estado && a.estado !== 'Presente' && a.estado.toLowerCase(), a.palp && a.palp.toLowerCase() + (a.meses ? ' ' + a.meses + ' meses' : ''),
+  (a.avisos || []).length ? 'revisar' : ''].filter(Boolean).join(', ');
+
+/* ---------- vistas ---------- */
+let vista = 'vCaptura';
+function ir(v) {
+  vista = v; document.querySelectorAll('.vista').forEach(s => s.classList.toggle('on', s.id === v));
+  $('#dock').hidden = v !== 'vCaptura';
+  $('#bCaptura').hidden = v === 'vCaptura' || !B();
+  $('#bInforme').hidden = v === 'vInforme' || !B();
+  if (v === 'vInforme') pintarInforme();
+  if (v === 'vBarridos') pintarBarridos();
+  if (v === 'vAyuda') diagnostico();
+  scrollTo(0, 0);
+  if (v !== 'vCaptura') pararVoz();
+}
+function pintarCabecera() {
+  const b = B();
+  $('#titulo').firstChild.textContent = b ? b.rancho || 'Sin rancho' : 'Barrido por voz';
+  const tot = b ? b.animales.reduce((s, a) => s + (+a.cant || 1), 0) : 0;
+  $('#subtitulo').textContent = b ? `${b.motivo} · ${b.lugar ? b.lugar + ' · ' : ''}${fechaTxt(b.fecha)} · ${tot} ${tot === 1 ? 'animal' : 'animales'}` : 'Sin barrido abierto';
+}
+let ultimoId = null;
+function pintarLista() {
+  const b = B(); pintarCabecera(); if (!b) return;
+  const q = $('#q').value.trim().toLowerCase();
+  const tot = b.animales.reduce((s, a) => s + (+a.cant || 1), 0);
+  const cuenta = {}; b.animales.forEach(a => { const k = a.clase || 'Sin clase'; cuenta[k] = (cuenta[k] || 0) + (+a.cant || 1); });
+  const rev = b.animales.filter(a => avisos(a).length).length;
+  $('#conteo').innerHTML = `<span><b>${tot}</b> total</span>` + Object.entries(cuenta).map(([k, v]) => `<span>${escH(k)} <b>${v}</b></span>`).join('') + (rev ? `<span style="background:var(--amar)">Revisar <b>${rev}</b></span>` : '');
+  const filas = b.animales.map((a, i) => ({a, i})).filter(({a}) => !q || [idCompleto(a), observ(a), a.clase, a.texto, a.estado, a.palp].join(' ').toLowerCase().includes(q)).reverse();
+  if (!b.animales.length) { $('#lista').innerHTML = `<div class="vacio"><b>Todavía no hay animales</b>Toca el micrófono negro y di, por ejemplo:<br>“vaca quemado ene doscientos veintisiete preñada”</div>`; return; }
+  $('#lista').innerHTML = filas.map(({a, i}) => {
+    const ch = [a.clase && `<span class="c">${escH(a.clase)}${a.sexo && a.clase === 'Cría' ? ' ' + a.sexo : ''}</span>`,
+      `<span class="c est-${escH((a.estado || 'Presente').split(' ')[0])}">${escH(a.estado || 'Presente')}</span>`,
+      a.palp && `<span class="c palp">${escH(palpTxt(a))}</span>`,
+      (a.quemado || a.control) && a.siniiga && `<span class="c">${a.siniiga === 'S/S' ? 'S/S' : 'SINIIGA ' + escH(a.siniiga)}</span>`,
+      a.fierro && !idPrincipal(a).startsWith('Fierro') && `<span class="c">${escH(a.fierro === 'Sin fierro' ? 'Sin fierro' : 'Fierro ' + a.fierro)}</span>`,
+      a.senas && a.senas.length && !idPrincipal(a).startsWith(a.senas.join(' ')) && `<span class="c">${escH(a.senas.join(', '))}</span>`,
+      a.cria && `<span class="c">Cría al pie: ${escH(a.cria)}</span>`, a.cond && `<span class="c">Cond. ${escH(a.cond)}</span>`,
+      a.peso && `<span class="c">${escH(a.peso)} kg</span>`, a.edad && `<span class="c">${escH(a.edad)}</span>`,
+      ...(a.salud || []).map(s => `<span class="c">${escH(s)}</span>`), a.notas && `<span class="c">Nota: ${escH(a.notas)}</span>`,
+      ...avisos(a).map(s => `<span class="c rev">Revisar: ${escH(s)}</span>`),
+      a.texto && `<span class="c dict">“${escH(a.texto)}”</span>`].filter(Boolean).join('');
+    return `<div class="card${a.id === ultimoId ? ' nuevo' : ''}" data-i="${i}" role="button" tabindex="0"><span class="n">${i + 1}</span><span class="id">${+a.cant > 1 ? `<span class="cant">${+a.cant}</span>` : ''}${escH(idPrincipal(a))}</span><span class="hr">${a.audio ? `<button class="play" data-play="${escH(a.audio)}" aria-label="Escuchar audio"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Escuchar</button>` : ''}${escH(a.hora || '')}</span><span class="chips">${ch}</span></div>`;
+  }).join('') || `<div class="vacio">Nada coincide con “${escH(q)}”.</div>`;
+  ultimoId = null;
+}
+function pintarBarridos() {
+  $('#nMotivo').innerHTML = MOTIVOS.map(m => `<button data-m="${m}" class="${m === motivoSel ? 'on' : ''}">${m}</button>`).join('');
+  $('#ranchos').innerHTML = RANCHOS.map(r => `<option value="${escH(r)}">`).join('');
+  if (!$('#nFecha').value) $('#nFecha').value = hoyISO();
+  const l = [...D.barridos].sort((a, b) => (b.creado || 0) - (a.creado || 0));
+  $('#listaB').innerHTML = l.length ? l.map(b => `<div class="b${b.id === D.actual ? ' act' : ''}"><div><b>${escH(b.rancho || 'Sin rancho')} · ${escH(b.motivo)}</b><small>${escH(fechaTxt(b.fecha))}${b.lugar ? ' · ' + escH(b.lugar) : ''} · ${b.animales.reduce((s, a) => s + (+a.cant || 1), 0)} animales</small></div><button class="btn" data-abrir="${b.id}">Abrir</button><button class="btn" data-borrar="${b.id}" aria-label="Borrar barrido">Borrar</button></div>`).join('') : '<p style="color:var(--mut);margin:0">Aún no hay barridos guardados.</p>';
+  $('#aModo').value = D.aj.modo; $('#aLang').value = D.aj.lang; $('#aAudio').checked = D.aj.audio !== false;
+}
+let motivoSel = 'Barrido';
+$('#nMotivo').addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m) return; motivoSel = m.dataset.m; pintarBarridos(); });
+$('#bEmpezar').addEventListener('click', () => {
+  const b = {id: uid(), rancho: $('#nRancho').value.trim(), lugar: $('#nLugar').value.trim(), motivo: motivoSel, fecha: $('#nFecha').value || hoyISO(), resp: $('#nResp').value.trim(), creado: Date.now(), animales: []};
+  D.barridos.push(b); D.actual = b.id; guardar(); $('#nLugar').value = ''; pintarLista(); ir('vCaptura');
+});
+$('#listaB').addEventListener('click', e => {
+  const a = e.target.closest('[data-abrir]'), d = e.target.closest('[data-borrar]');
+  if (a) { D.actual = a.dataset.abrir; guardar(); pintarLista(); ir('vCaptura'); }
+  if (d) { const b = D.barridos.find(x => x.id === d.dataset.borrar); if (b && confirm(`¿Borrar el barrido de ${b.rancho || 'sin rancho'} (${b.animales.length} renglones) y sus audios? No se puede recuperar.`)) { D.barridos = D.barridos.filter(x => x !== b); b.animales.forEach(a => limpiarAudio(a.audio)); if (D.actual === b.id) D.actual = null; guardar(); pintarBarridos(); pintarCabecera(); } }
+});
+$('#aModo').addEventListener('change', e => { D.aj.modo = e.target.value; guardar(); avisoModo(); });
+$('#aLang').addEventListener('change', e => { D.aj.lang = e.target.value; guardar(); });
+$('#aAudio').addEventListener('change', e => { D.aj.audio = e.target.checked; avisoSilencio = 0; guardar(); });
+$('#bAyuda').addEventListener('click', () => ir('vAyuda'));
+$('#bMenu').addEventListener('click', () => ir('vBarridos'));
+$('#bInforme').addEventListener('click', () => ir('vInforme'));
+$('#bCaptura').addEventListener('click', () => { pintarLista(); ir('vCaptura'); });
+$('#q').addEventListener('input', pintarLista);
+
+/* ---------- agregar ---------- */
+let toastT;
+function toast(msg, accion, fn) {
+  const t = $('#toast'); t.innerHTML = `<span>${escH(msg)}</span>` + (accion ? `<button>${escH(accion)}</button>` : '');
+  t.hidden = false; if (accion) t.querySelector('button').onclick = () => { t.hidden = true; fn(); };
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4500);
+}
+function horaAhora() { return new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'}); }
+function aplicar(res, textoUsado) {
+  const b = B(); if (!b) { ir('vBarridos'); return null; }
+  if (res.cmd === 'borrar') { borrarUltimo(); return null; }
+  const nuevos = res.animales.map(r => Object.assign(r, {id: uid(), hora: horaAhora(), estado: r.estado || 'Presente'}));
+  b.animales.push(...nuevos); guardar(); ultimoId = nuevos[nuevos.length - 1].id;
+  $('#q').value = ''; pintarLista();
+  toast(nuevos.length > 1 ? `Se agregaron ${nuevos.length} animales` : `Agregado #${b.animales.length}: ${idPrincipal(nuevos[0])}`, 'Deshacer', () => { b.animales.splice(b.animales.length - nuevos.length, nuevos.length); guardar(); pintarLista(); });
+  try { if (NAT) NAT.vibrar(nuevos.some(a => a.avisos.length) ? 180 : 60); else navigator.vibrate && navigator.vibrate(nuevos.some(a => a.avisos.length) ? [60, 80, 60] : 50); } catch (e) {}
+  return nuevos;
+}
+function borrarUltimo() {
+  const b = B(); if (!b || !b.animales.length) return;
+  const q = b.animales.pop(); guardar(); pintarLista();
+  toast(`Se borró: ${idPrincipal(q)}`, 'Regresarlo', () => { b.animales.push(q); guardar(); pintarLista(); });
+  decir('borrado');
+}
+$('#bAgregar').addEventListener('click', () => {
+  const t = $('#txt').value.trim(); if (!t) { $('#txt').focus(); return; }
+  const r = Interprete.interpretar(t); const n = aplicar(r, t); $('#txt').value = '';
+  if (n) decir(n.map(hablado).join('. '));
+});
+$('#txt').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bAgregar').click(); });
+
+/* ---------- voz ---------- */
+class NativeSR {
+  start() { NativeSR.actual = this; NAT.escuchar(this.lang || D.aj.lang, D.aj.audio !== false); }
+  abort() { NAT.cancelar(); } stop() { NAT.detener(); }
+}
+window.__voz = {evento(e) {
+  if (e.tipo === 'finHabla') { const f = window.__finHabla; window.__finHabla = null; f && f(); return; }
+  if (e.tipo === 'aviso') { aviso(escH(e.texto)); return; }
+  const r = NativeSR.actual; if (!r) return;
+  if (e.tipo === 'inicio') r.onstart && r.onstart();
+  else if (e.tipo === 'parcial') { const x = [{transcript: e.texto}]; x.isFinal = false; r.onresult && r.onresult({resultIndex: 0, results: [x]}); }
+  else if (e.tipo === 'final') {
+    r.__audioNativo = e.audio || null;
+    if (e.alts && e.alts.length) { const x = e.alts.map(t => ({transcript: t})); x.isFinal = true; r.onresult && r.onresult({resultIndex: 0, results: [x]}); }
+    else if (e.audio) r.__sinTexto = true;
+  }
+  else if (e.tipo === 'error') r.onerror && r.onerror({error: e.codigo});
+  else if (e.tipo === 'fin') { r.onend && r.onend(); if (NativeSR.actual === r) NativeSR.actual = null; }
+}};
+window.__atras = () => {
+  if (!$('#editor').hidden) { cerrarEditor(); return 'ok'; }
+  if (vista === 'vAyuda') { ir('vBarridos'); return 'ok'; }
+  if (vista !== 'vCaptura' && B()) { pintarLista(); ir('vCaptura'); return 'ok'; }
+  return 'salir';
+};
+const SR = NAT ? NativeSR : (window.SpeechRecognition || window.webkitSpeechRecognition);
+let rec = null, escuchando = false, quiereEscuchar = false, ultimoFinal = '', errores = 0, silencios = 0;
+$('#tManos').checked = !!D.aj.manos; $('#tVoz').checked = D.aj.voz !== false;
+$('#tManos').addEventListener('change', e => { D.aj.manos = e.target.checked; guardar(); if (!e.target.checked) pararVoz(); });
+$('#tVoz').addEventListener('change', e => { D.aj.voz = e.target.checked; guardar(); });
+function estado(t, err) { $('#estado').textContent = t; $('#estado').style.color = err ? 'var(--rojo)' : ''; }
+function vivo(t, on) { $('#vivo').textContent = t; $('#vivo').classList.toggle('esc', !!on); }
+let hablando = false;
+function decir(t, despues) {
+  if (NAT && D.aj.voz && t) {
+    let fin = false; const ok = () => { if (fin) return; fin = true; despues && despues(); };
+    window.__finHabla = ok; setTimeout(ok, 1500 + t.length * 90);
+    try { NAT.hablar(t, D.aj.lang); } catch (e) { ok(); } return;
+  }
+  if (!D.aj.voz || !t || !window.speechSynthesis) { despues && despues(); return; }
+  try {
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = D.aj.lang; u.rate = 1.15;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace('_', '-').startsWith('es'));
+    if (v) u.voice = v;
+    hablando = true; let fin = false; const ok = () => { if (fin) return; fin = true; hablando = false; despues && despues(); };
+    u.onend = ok; u.onerror = ok; setTimeout(ok, 1500 + t.length * 90); speechSynthesis.speak(u);
+  } catch (e) { despues && despues(); }
+}
+function avisoModo() {
+  const a = $('#avisoVoz');
+  if (D.aj.modo === 'audio') { a.hidden = false; a.className = 'aviso'; a.textContent = 'Modo solo grabar audio: cada toque graba un audio. Después tócalo en la lista para pasarlo a texto.'; }
+  else if (!SR) { a.hidden = false; a.className = 'aviso err'; a.innerHTML = 'Este navegador no reconoce voz. Abre la app en <b>Chrome</b>, o usa el micrófono del teclado en la caja de abajo.'; }
+  else a.hidden = true;
+}
+function crearRec() {
+  const r = new SR();
+  r.lang = D.aj.lang; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false; r.__ids = [];
+  r.onstart = () => { escuchando = true; $('#mic').classList.add('esc'); estado('Escuchando…'); vivo('Te escucho…', true); ultimoFinal = ''; };
+  r.onresult = e => {
+    let interino = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i];
+      if (res.isFinal) {
+        const alts = []; for (let k = 0; k < res.length; k++) alts.push(res[k].transcript);
+        if (alts[0] === ultimoFinal) continue; ultimoFinal = alts[0];
+        const m = Interprete.mejorAlternativa(alts); if (!m) continue;
+        errores = 0; silencios = 0;
+        vivo('“' + m.t.trim() + '”', false);
+        const n = aplicar(m.r, m.t);
+        if (n) r.__ids.push(...n.map(a => a.id));
+        pendienteHablar = n ? n.map(hablado).join('. ') : '';
+      } else interino += res[0].transcript;
+    }
+    if (interino) vivo(interino, true);
+  };
+  r.onerror = e => {
+    const msg = {'no-speech': 'No escuché nada', 'audio-capture': 'No hay micrófono disponible', 'not-allowed': 'Falta dar permiso al micrófono',
+      'service-not-allowed': 'El teléfono no deja usar el reconocimiento de voz', 'network': 'Sin internet y sin el paquete de español sin conexión',
+      'language-not-supported': 'Falta el idioma español en el reconocimiento de voz', 'aborted': ''}[e.error] ?? ('Error: ' + e.error);
+    if (e.error !== 'no-speech' && e.error !== 'aborted') errores++;
+    if (e.error === 'no-speech') silencios++;
+    if (e.error === 'audio-capture' && micStream) {
+      conflictoMic = true; terminarClip(); cerrarMic(); errores = 0;
+      aviso('Este teléfono no deja grabar el audio y reconocer la voz al mismo tiempo. Sigo reconociendo sin guardar audio. Si necesitas el audio, usa <b>Solo grabar audios</b> en el menú (☰).');
+      setTimeout(() => iniciarVoz(), 300); return;
+    }
+    if (msg) estado(msg, e.error !== 'no-speech');
+    if (['not-allowed', 'service-not-allowed', 'network', 'language-not-supported', 'audio-capture'].includes(e.error)) {
+      quiereEscuchar = false;
+      const a = $('#avisoVoz'); a.hidden = false; a.className = 'aviso err';
+      a.innerHTML = escH(msg) + '. Mientras tanto usa el <b>micrófono del teclado</b> en la caja de abajo, o cambia a <b>Solo grabar audios</b> en el menú (☰). Ver <b>Ayuda</b> para dejarlo listo sin internet.';
+    }
+  };
+  r.onend = () => {
+    escuchando = false; $('#mic').classList.remove('esc');
+    if (NAT) clipNativo(r); else guardarClip(r.__ids);
+    if (!$('#vivo').textContent.startsWith('“')) vivo('Toca el micrófono y dicta un animal.', false);
+    const t = pendienteHablar; pendienteHablar = '';
+    const seguir = () => { if (quiereEscuchar && D.aj.manos && silencios >= 10) { quiereEscuchar = false; silencios = 0; estado('Pausado: nadie habló'); return; }
+      if (quiereEscuchar && D.aj.manos && vista === 'vCaptura' && errores < 3) setTimeout(() => iniciarVoz(), 250); else { quiereEscuchar = false; cerrarMic(); if (!$('#estado').style.color) estado('Listo'); } };
+    if (t) decir(t, seguir); else seguir();
+  };
+  return r;
+}
+let pendienteHablar = '';
+let arrancando = false;
+async function iniciarVoz() {
+  if (!B()) { ir('vBarridos'); toast('Primero abre o crea un barrido'); return; }
+  if (!SR) { avisoModo(); $('#txt').focus(); return; }
+  if (escuchando || arrancando) return;
+  arrancando = true;
+  try { speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  rec = crearRec(); if (!quiereEscuchar) silencios = 0; quiereEscuchar = true;
+  if (!NAT && D.aj.audio !== false && !conflictoMic && window.MediaRecorder && await abrirMic()) empezarClip();
+  arrancando = false;
+  if (!quiereEscuchar) { terminarClip(); cerrarMic(); return; }
+  try { rec.start(); } catch (e) { estado('No se pudo iniciar el micrófono', true); terminarClip(); }
+  pedirPantalla();
+}
+function pararVoz() { quiereEscuchar = false; try { rec && rec.abort(); } catch (e) {} if (!escuchando) { terminarClip(); cerrarMic(); } if (grabando) pararGrabacion(); }
+
+/* ---------- audio de cada dictado (se graba junto con el reconocimiento) ---------- */
+let micStream = null, analizador = null, actx = null, grabVoz = null, conflictoMic = false, avisoSilencio = 0;
+async function abrirMic() {
+  if (micStream && micStream.getAudioTracks().some(t => t.readyState === 'live')) return true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+      const src = actx.createMediaStreamSource(micStream); analizador = actx.createAnalyser(); analizador.fftSize = 1024; src.connect(analizador); } catch (e) { analizador = null; }
+    return true;
+  } catch (e) { micStream = null; return false; }
+}
+function cerrarMic() { try { micStream && micStream.getTracks().forEach(t => t.stop()); } catch (e) {} micStream = null; analizador = null; }
+function empezarClip() {
+  if (!micStream) return;
+  try {
+    const g = new MediaRecorder(micStream); g.__tz = []; g.__nivel = 0;
+    g.ondataavailable = e => e.data.size && g.__tz.push(e.data);
+    g.start(250); grabVoz = g;
+    if (analizador) { const buf = new Float32Array(analizador.fftSize); g.__t = setInterval(() => { try { analizador.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; g.__nivel = Math.max(g.__nivel, Math.sqrt(s / buf.length)); } catch (e) {} }, 100); }
+  } catch (e) { grabVoz = null; }
+}
+function terminarClip() {
+  return new Promise(res => {
+    const g = grabVoz; grabVoz = null; if (!g) return res(null);
+    clearInterval(g.__t);
+    if (g.state === 'inactive') return res(null);
+    g.onstop = () => res({blob: new Blob(g.__tz, {type: g.mimeType || 'audio/webm'}), nivel: g.__nivel, medido: !!analizador});
+    try { g.stop(); } catch (e) { res(null); }
+  });
+}
+async function guardarClip(ids) {
+  const c = await terminarClip();
+  if (!c || !ids.length || !c.blob.size) return;
+  const b = D.barridos.find(x => x.animales.some(a => ids.includes(a.id))); if (!b) return;
+  const k = uid(); await audioPut(k, c.blob);
+  b.animales.forEach(a => { if (ids.includes(a.id)) { a.audio = k; a.audioTipo = c.blob.type; } });
+  guardar(); if (B() === b && vista === 'vCaptura') pintarLista();
+  if (c.medido && c.nivel < 0.004) {
+    avisoSilencio++;
+    if (avisoSilencio === 2) aviso('Los audios se están guardando en silencio: este teléfono no deja grabar mientras reconoce la voz. El texto sí se guarda. Si necesitas el audio, usa <b>Solo grabar audios</b> en el menú (☰).');
+  } else avisoSilencio = 0;
+}
+function clipNativo(r) {
+  const n = r.__audioNativo; if (!n) return;
+  const b = B(); if (!b) { NAT.borrarAudio(n); return; }
+  const k = 'nat:' + n;
+  if (r.__ids.length) { b.animales.forEach(a => { if (r.__ids.includes(a.id)) { a.audio = k; a.audioTipo = 'audio/wav'; } }); }
+  else if (r.__sinTexto) {
+    const a = {id: uid(), audio: k, audioTipo: 'audio/wav', hora: horaAhora(), cant: 1, quemado: '', fierro: '', siniiga: '', control: '', senas: [], clase: '', sexo: '', estado: 'Presente', palp: '', meses: '', cond: '', peso: '', edad: '', cria: '', salud: [], notas: '', texto: '', avisos: []};
+    b.animales.push(a); ultimoId = a.id; toast('No se entendió; guardé el audio #' + b.animales.length + ' para escucharlo');
+    try { NAT.vibrar(250); } catch (e) {}
+  } else { NAT.borrarAudio(n); return; }
+  guardar(); if (vista === 'vCaptura') pintarLista();
+}
+function aviso(html) { const a = $('#avisoVoz'); a.hidden = false; a.className = 'aviso err'; a.innerHTML = html; }
+
+/* modo solo audio */
+let grabador = null, grabando = false, trozos = [];
+async function iniciarGrabacion() {
+  if (!B()) { ir('vBarridos'); return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({audio: true});
+    trozos = []; grabador = new MediaRecorder(st);
+    grabador.ondataavailable = e => e.data.size && trozos.push(e.data);
+    grabador.onstop = async () => {
+      st.getTracks().forEach(t => t.stop());
+      const blob = new Blob(trozos, {type: grabador.mimeType || 'audio/webm'}); const k = uid();
+      await audioPut(k, blob);
+      const b = B(); const a = {id: uid(), audio: k, hora: horaAhora(), cant: 1, quemado: '', fierro: '', siniiga: '', control: '', senas: [], clase: '', sexo: '', estado: 'Presente', palp: '', meses: '', cond: '', peso: '', edad: '', cria: '', salud: [], notas: '', texto: '', avisos: []};
+      b.animales.push(a); guardar(); ultimoId = a.id; pintarLista(); toast(`Audio #${b.animales.length} guardado`);
+      try { navigator.vibrate && navigator.vibrate(50); } catch (e) {}
+    };
+    grabador.start(); grabando = true; $('#mic').classList.add('esc'); estado('Grabando… toca para terminar'); vivo('Grabando audio…', true); pedirPantalla();
+  } catch (e) { estado('No se pudo usar el micrófono', true); }
+}
+function pararGrabacion() { grabando = false; $('#mic').classList.remove('esc'); estado('Listo'); vivo('Toca el micrófono y dicta un animal.', false); try { grabador && grabador.state !== 'inactive' && grabador.stop(); } catch (e) {} }
+$('#mic').addEventListener('click', () => {
+  if (D.aj.modo === 'audio') { grabando ? pararGrabacion() : iniciarGrabacion(); return; }
+  if (escuchando || quiereEscuchar) { pararVoz(); estado('Pausado'); return; }
+  iniciarVoz();
+});
+let wake = null;
+async function pedirPantalla() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
+function red() { $('#red').textContent = navigator.onLine ? 'Con internet' : 'Sin internet'; }
+addEventListener('online', red); addEventListener('offline', red);
+
+/* ---------- editor ---------- */
+let edI = -1;
+const sel = (id, ops, v) => `<select id="${id}">${ops.map(o => `<option${o === (v || '') ? ' selected' : ''} value="${escH(o)}">${escH(o || '—')}</option>`).join('')}</select>`;
+const inp = (id, v, extra = '') => `<input id="${id}" value="${escH(v ?? '')}" ${extra}>`;
+async function abrirEditor(i) {
+  const b = B(), a = b.animales[i]; edI = i;
+  $('#hoja').innerHTML = `<h2 style="margin:0 0 10px;font-size:22px">#${i + 1} · ${escH(idPrincipal(a))}</h2>
+    ${a.audio ? '<div class="campo"><span>Audio grabado</span><audio id="eAud" controls></audio></div>' : ''}
+    <label class="campo"><span>Texto dictado (puedes corregirlo y volver a interpretar)</span><textarea id="eTexto">${escH(a.texto)}</textarea></label>
+    <button class="btn" id="eReint" style="width:100%;margin-bottom:14px">Interpretar de nuevo este texto</button>
+    <div class="dos">
+      <label class="campo"><span>Quemado</span>${inp('eQuem', a.quemado, 'autocapitalize="characters"')}</label>
+      <label class="campo"><span>No. control</span>${inp('eCtrl', a.control, 'inputmode="numeric"')}</label>
+      <label class="campo"><span>SINIIGA (10 dígitos o S/S)</span>${inp('eSin', a.siniiga, 'inputmode="text"')}</label>
+      <label class="campo"><span>Fierro</span>${inp('eFie', a.fierro)}</label>
+    </div>
+    <label class="campo"><span>Señas / color (separadas por coma)</span>${inp('eSen', (a.senas || []).join(', '))}</label>
+    <div class="dos">
+      <label class="campo"><span>Clase</span>${sel('eCla', CLASES, a.clase)}</label>
+      <label class="campo"><span>Sexo</span>${sel('eSex', ['', 'H', 'M'], a.sexo)}</label>
+      <label class="campo"><span>Estado</span>${sel('eEst', ESTADOS, a.estado || 'Presente')}</label>
+      <label class="campo"><span>Cantidad</span>${inp('eCan', a.cant || 1, 'inputmode="numeric"')}</label>
+      <label class="campo"><span>Palpación</span>${sel('ePal', PALPS, a.palp)}</label>
+      <label class="campo"><span>Meses de gestación</span>${inp('eMes', a.meses, 'inputmode="decimal"')}</label>
+      <label class="campo"><span>Condición</span>${inp('eCon', a.cond)}</label>
+      <label class="campo"><span>Peso (kg)</span>${inp('ePes', a.peso, 'inputmode="decimal"')}</label>
+      <label class="campo"><span>Edad</span>${inp('eEda', a.edad)}</label>
+      <label class="campo"><span>Cría al pie</span>${inp('eCri', a.cria)}</label>
+    </div>
+    <label class="campo"><span>Salud / observaciones (separadas por coma)</span>${inp('eSal', (a.salud || []).join(', '))}</label>
+    <label class="campo"><span>Notas</span>${inp('eNot', a.notas)}</label>
+    <div class="acciones"><button class="btn neg" id="eOk">Guardar</button><button class="btn" id="eNo">Cancelar</button><button class="btn rojo" id="eDel">Borrar</button></div>`;
+  $('#editor').hidden = false;
+  if (a.audio) { const bl = await audioGet(a.audio); if (bl && $('#eAud')) $('#eAud').src = URL.createObjectURL(bl); }
+  $('#eReint').onclick = () => {
+    const t = $('#eTexto').value.trim(); if (!t) return;
+    const r = Interprete.interpretar(t); if (!r.animales || !r.animales.length) return;
+    const n = r.animales[0];
+    const set = (id, v) => { const el = $('#' + id); if (el) el.value = v ?? ''; };
+    set('eQuem', n.quemado); set('eCtrl', n.control); set('eSin', n.siniiga); set('eFie', n.fierro); set('eSen', n.senas.join(', '));
+    set('eCla', n.clase); set('eSex', n.sexo); set('eEst', n.estado || 'Presente'); set('eCan', n.cant); set('ePal', n.palp); set('eMes', n.meses);
+    set('eCon', n.cond); set('ePes', n.peso); set('eEda', n.edad); set('eCri', n.cria); set('eSal', n.salud.join(', ')); set('eNot', n.notas);
+    toast('Listo, revisa y toca Guardar');
+  };
+  $('#eOk').onclick = () => {
+    const v = id => $('#' + id).value.trim(), lista = s => s.split(',').map(x => x.trim()).filter(Boolean);
+    Object.assign(a, {texto: v('eTexto'), quemado: v('eQuem').toUpperCase().replace(/\s+/g, ''), control: v('eCtrl'), siniiga: v('eSin').toUpperCase().replace(/\s+/g, ''),
+      fierro: v('eFie'), senas: lista(v('eSen')), clase: v('eCla'), sexo: v('eSex'), estado: v('eEst'), cant: Math.max(1, parseInt(v('eCan')) || 1),
+      palp: v('ePal'), meses: v('eMes'), cond: v('eCon'), peso: v('ePes'), edad: v('eEda'), cria: v('eCri'), salud: lista(v('eSal')), notas: v('eNot')});
+    recalcAvisos(a); guardar(); cerrarEditor(); pintarLista();
+  };
+  $('#eNo').onclick = cerrarEditor;
+  $('#eDel').onclick = () => { if (!confirm('¿Borrar este renglón?')) return; b.animales.splice(i, 1); guardar(); limpiarAudio(a.audio); cerrarEditor(); pintarLista(); };
+}
+function cerrarEditor() { $('#editor').hidden = true; edI = -1; }
+$('#editor').addEventListener('click', e => { if (e.target.id === 'editor') cerrarEditor(); });
+let sonando = null;
+async function reproducir(k, btn) {
+  try { if (sonando) { sonando.a.pause(); sonando.b && sonando.b.classList.remove('son'); const mismo = sonando.k === k; sonando = null; if (mismo) return; } } catch (e) {}
+  const bl = await audioGet(k); if (!bl) { toast('No se encontró el audio en este teléfono'); return; }
+  const a = new Audio(URL.createObjectURL(bl)); sonando = {a, k, b: btn}; btn && btn.classList.add('son');
+  a.onended = () => { btn && btn.classList.remove('son'); sonando = null; };
+  try { await a.play(); } catch (e) { toast('No se pudo reproducir'); }
+}
+$('#lista').addEventListener('click', e => {
+  const p = e.target.closest('[data-play]'); if (p) { e.stopPropagation(); pararVoz(); reproducir(p.dataset.play, p); return; }
+  const c = e.target.closest('.card'); if (c) { pararVoz(); abrirEditor(+c.dataset.i); } });
+$('#lista').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) { e.preventDefault(); e.target.click(); } });
+
+/* ---------- informe ---------- */
+function resumen(b) {
+  const A = b.animales, n = a => +a.cant || 1;
+  const total = A.reduce((s, a) => s + n(a), 0);
+  const clases = {}; A.forEach(a => { const k = a.clase || 'Sin clase'; clases[k] = clases[k] || {total: 0}; clases[k].total += n(a); const e = a.estado || 'Presente'; clases[k][e] = (clases[k][e] || 0) + n(a); });
+  const orden = CLASES.slice(1).concat(['Sin clase']);
+  const clasesL = Object.entries(clases).sort((x, y) => orden.indexOf(x[0]) - orden.indexOf(y[0]));
+  const est = {}; ESTADOS.forEach(e => est[e] = 0); A.forEach(a => est[a.estado || 'Presente'] += n(a));
+  const palp = {}; A.forEach(a => { if (a.palp) palp[a.palp] = (palp[a.palp] || 0) + n(a); });
+  const pr = palp['Preñada'] || 0, va = palp['Vacía'] || 0;
+  const ids = {}; A.forEach(a => tipoId(a).split(', ').forEach(t => ids[t] = (ids[t] || 0) + n(a)));
+  const revisar = A.map((a, i) => ({a, i})).filter(({a}) => avisos(a).length);
+  const salud = A.map((a, i) => ({a, i})).filter(({a}) => (a.salud || []).filter(s => s !== 'Sin fierro').length);
+  const crias = A.filter(a => a.cria).length;
+  return {total, clasesL, est, palp, pctPren: pr + va ? Math.round(pr * 100 / (pr + va)) : null, ids, revisar, salud, crias};
+}
+function pintarInforme() {
+  const b = B(); if (!b) { $('#informe').innerHTML = '<p>No hay barrido abierto.</p>'; return; }
+  const R = resumen(b), E2 = ESTADOS.filter(e => R.est[e]);
+  $('#informe').innerHTML = `<h2>${escH(b.motivo)} · ${escH(b.rancho || 'Sin rancho')}</h2>
+    <p style="margin:-6px 0 12px;color:var(--mut)">${escH(fechaTxt(b.fecha))}${b.lugar ? ' · ' + escH(b.lugar) : ''}${b.resp ? ' · ' + escH(b.resp) : ''}</p>
+    <div class="acciones" style="margin-bottom:14px"><button class="btn neg" id="xExcel">Descargar Excel</button><button class="btn neg" id="xPdf">PDF para el dueño</button>
+    ${b.animales.some(a => a.audio) ? '<button class="btn" id="xAud">Descargar audios (.zip)</button>' : ''}
+    ${NAT || navigator.canShare ? '<button class="btn" id="xComp">Compartir (WhatsApp, correo)</button>' : ''}</div>
+    <div class="grande"><div><b>${R.total}</b><span>animales contados</span></div>
+      ${ESTADOS.filter(e => R.est[e]).map(e => `<div><b>${R.est[e]}</b><span>${e === 'Presente' ? 'presentes' : e.toLowerCase()}</span></div>`).join('')}
+      ${R.pctPren !== null ? `<div><b>${R.pctPren}%</b><span>de preñez</span></div>` : ''}
+      ${R.revisar.length ? `<div style="background:var(--amar)"><b>${R.revisar.length}</b><span>por revisar</span></div>` : ''}</div>
+    <h3>Por clase</h3>
+    <div class="scroll"><table><thead><tr><th>Clase</th><th class="num">Total</th>${E2.map(e => `<th class="num">${e === 'No encontrado' ? 'No encontr.' : e}</th>`).join('')}</tr></thead>
+    <tbody>${R.clasesL.map(([k, v]) => `<tr><td>${escH(k)}</td><td class="num"><b>${v.total}</b></td>${E2.map(e => `<td class="num">${v[e] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${Object.keys(R.palp).length ? `<h3>Palpación</h3><table><tbody>${Object.entries(R.palp).map(([k, v]) => `<tr><td>${escH(k)}</td><td class="num"><b>${v}</b></td></tr>`).join('')}</tbody></table>` : ''}
+    <h3>Cómo se identificaron</h3><table><tbody>${Object.entries(R.ids).map(([k, v]) => `<tr><td>${escH(k)}</td><td class="num">${v}</td></tr>`).join('')}</tbody></table>
+    ${R.revisar.length ? `<h3>Por revisar</h3><table><tbody>${R.revisar.map(({a, i}) => `<tr><td>#${i + 1} ${escH(idPrincipal(a))}</td><td>${escH(avisos(a).join(', '))}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  $('#xExcel').onclick = () => bajar(hacerExcel(b), nombreArch(b) + '.xlsx');
+  $('#xPdf').onclick = () => bajar(hacerPDF(b), nombreArch(b) + '.pdf');
+  if ($('#xAud') && NAT) $('#xAud').onclick = async () => {
+    const m = nombresAudio(b), nativos = {}, extras = [];
+    for (const [k, n] of Object.entries(m)) { if (k.startsWith('nat:')) nativos[k.slice(4)] = n; else { const bl = await audioGet(k); if (bl) extras.push({nombre: n, b64: await aB64(bl)}); } }
+    NAT.exportarAudios(JSON.stringify({zip: 'Audios_' + nombreArch(b) + '.zip', nativos, extras}));
+  };
+  else if ($('#xAud')) $('#xAud').onclick = async () => { const z = await zipAudios(b); if (z) bajar(z, 'Audios_' + nombreArch(b) + '.zip'); else toast('No se encontraron los audios en este teléfono'); };
+  if ($('#xComp') && NAT) $('#xComp').onclick = async () => {
+    NAT.compartir(JSON.stringify([{nombre: nombreArch(b) + '.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b64: await aB64(hacerExcel(b))},
+      {nombre: nombreArch(b) + '.pdf', mime: 'application/pdf', b64: await aB64(hacerPDF(b))}]));
+  };
+  else if ($('#xComp')) $('#xComp').onclick = async () => {
+    const f = [new File([hacerExcel(b)], nombreArch(b) + '.xlsx', {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), new File([hacerPDF(b)], nombreArch(b) + '.pdf', {type: 'application/pdf'})];
+    try { if (navigator.canShare({files: f})) await navigator.share({files: f, title: nombreArch(b)}); else toast('Este teléfono no deja compartir archivos; usa Descargar'); } catch (e) {}
+  };
+}
+function nombresAudio(b) {
+  const m = {};
+  b.animales.forEach((a, i) => { if (!a.audio || m[a.audio]) return;
+    const t = a.audioTipo || '', ext = t.includes('wav') ? 'wav' : t.includes('mp4') ? 'm4a' : t.includes('ogg') ? 'ogg' : 'webm';
+    m[a.audio] = `${String(i + 1).padStart(3, '0')}_${idPrincipal(a).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'animal'}.${ext}`; });
+  return m;
+}
+async function zipAudios(b) {
+  const m = nombresAudio(b), files = [];
+  for (const [k, n] of Object.entries(m)) { const bl = await audioGet(k); if (bl) files.push({name: n, data: new Uint8Array(await bl.arrayBuffer())}); }
+  return files.length ? Archivos.zip(files, 'application/zip') : null;
+}
+const nombreArch = b => `${b.motivo}_${(b.rancho || 'rancho').replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g, '_')}_${b.fecha}`;
+function bajar(blob, nombre) { if (NAT) { aB64(blob).then(x => NAT.guardarArchivo(nombre, blob.type || 'application/octet-stream', x)); return; } const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Descargado: ' + nombre); }
+
+function hacerExcel(b) {
+  const R = resumen(b);
+  const H = ['#','Hora','Cant.','Identificación','Tipo de identificación','Quemado','No. control','SINIIGA','Fierro','Señas / color','Clase','Sexo','Estado','Palpación','Meses gest.','Condición','Peso kg','Edad','Cría al pie','Salud / observ.','Notas','Revisar','Texto dictado','Archivo de audio'];
+  const AU = nombresAudio(b);
+  const num = v => (v !== '' && v != null && !isNaN(+v)) ? +v : (v || '');
+  const filas = [[{v: `${b.motivo.toUpperCase()} — ${(b.rancho || 'SIN RANCHO').toUpperCase()}`, s: 4}],
+    [`Fecha: ${fechaTxt(b.fecha)}    Lugar: ${b.lugar || '—'}    Responsable: ${b.resp || '—'}    Total: ${R.total} animales`], [], H.map(h => ({v: h, s: 1}))];
+  b.animales.forEach((a, i) => {
+    const rv = avisos(a).join(', '), s = rv ? 6 : (i % 2 ? 3 : 2);
+    filas.push([i + 1, a.hora || '', +a.cant || 1, idCompleto(a), tipoId(a), a.quemado, num(a.control), a.siniiga || '', a.fierro, (a.senas || []).join(', '), a.clase, a.sexo,
+      a.estado || 'Presente', a.palp, num(a.meses), num(a.cond), num(a.peso), a.edad, a.cria, (a.salud || []).join(', '), a.notas, rv, a.texto, a.audio ? AU[a.audio] : ''].map(v => ({v: v ?? '', s})));
+  });
+  const ult = 4 + b.animales.length;
+  const res = [[{v: 'RESUMEN — ' + (b.rancho || '').toUpperCase(), s: 4}], [`${b.motivo} · ${fechaTxt(b.fecha)}${b.lugar ? ' · ' + b.lugar : ''}`], [],
+    [{v: 'Total de animales', s: 5}, {v: R.total, s: 5}], [],
+    ['Clase', 'Total', ...ESTADOS].map(v => ({v, s: 1})),
+    ...R.clasesL.map(([k, v]) => [k, v.total, ...ESTADOS.map(e => v[e] || '')].map(x => ({v: x, s: 2}))),
+    ['TOTAL', R.total, ...ESTADOS.map(e => R.est[e] || '')].map(v => ({v, s: 7})), []];
+  if (Object.keys(R.palp).length) { res.push(['Palpación', 'Animales'].map(v => ({v, s: 1})), ...Object.entries(R.palp).map(([k, v]) => [{v: k, s: 2}, {v, s: 2}])); if (R.pctPren !== null) res.push([{v: '% de preñez', s: 7}, {v: R.pctPren / 100, s: 7}]); res.push([]); }
+  res.push(['Identificación', 'Animales'].map(v => ({v, s: 1})), ...Object.entries(R.ids).map(([k, v]) => [{v: k, s: 2}, {v, s: 2}]), []);
+  if (R.revisar.length) res.push(['#', 'Animal', 'Qué revisar', 'Texto dictado'].map(v => ({v, s: 1})), ...R.revisar.map(({a, i}) => [i + 1, idPrincipal(a), avisos(a).join(', '), a.texto].map(v => ({v, s: 6}))));
+  if (R.pctPren !== null) { const r = res.find(f => f[0] && f[0].v === '% de preñez'); if (r) r[1].v = R.pctPren + '%'; }
+  return Archivos.xlsx([
+    {nombre: 'LISTA', filas, congelar: 4, filtro: `A4:X${ult}`, anchos: [5,7,6,30,18,10,10,13,12,20,11,6,13,11,8,10,8,10,16,20,22,22,50,26]},
+    {nombre: 'RESUMEN', filas: res, anchos: [26,12,12,12,12,40]}]);
+}
+
+function hacerPDF(b) {
+  const R = resumen(b), P = new Archivos.PDF(), M = 40, AN = P.pw - 2 * M;
+  let y = 0, pag = 1;
+  const pie = () => { P.linea(M, P.ph - 34, P.pw - M, P.ph - 34, 0.6, 0.5); P.texto(M, P.ph - 20, `${b.rancho || ''} · ${b.motivo} · ${fechaTxt(b.fecha)}`, 10); P.textoDer(P.pw - M, P.ph - 20, 'Hoja ' + pag, 10); };
+  const nuevaHoja = () => { pie(); P.nueva(); pag++; y = M + 10; };
+  /* encabezado */
+  y = M + 26; P.texto(M, y, (b.motivo + ' de ganado').toUpperCase(), 26, true);
+  y += 30; P.texto(M, y, 'Rancho ' + (b.rancho || '—'), 20, true);
+  y += 24; P.texto(M, y, [fechaTxt(b.fecha), b.lugar, b.resp && 'Dictó: ' + b.resp].filter(Boolean).join('   ·   '), 14);
+  y += 14; P.linea(M, y, P.pw - M, y, 0, 2);
+  /* cifras grandes */
+  y += 16;
+  const cajas = [[R.total, 'animales'], ...ESTADOS.filter(e => R.est[e] && e !== 'Presente').map(e => [R.est[e], e.toLowerCase()])];
+  if (R.est['Presente'] && R.est['Presente'] !== R.total) cajas.splice(1, 0, [R.est['Presente'], 'presentes']);
+  if (R.pctPren !== null) cajas.push([R.pctPren + '%', 'de preñez']);
+  const cw = (AN - 10 * (cajas.length - 1)) / cajas.length;
+  cajas.forEach(([v, t], k) => { const x = M + k * (cw + 10); P.caja(x, y, cw, 74, k === 0 ? 0.85 : 0.95); P.textoCentro(x + cw / 2, y + 42, String(v), 34, true); P.textoCentro(x + cw / 2, y + 62, t, cajas.length > 4 ? 10.5 : 12); });
+  y += 96;
+  /* tabla por clase */
+  const tabla = (titulo, cab, filas, anchos, total) => {
+    P.texto(M, y, titulo, 17, true); y += 10;
+    const h = 26; let x = M;
+    P.caja(M, y, AN, h, 0.82); cab.forEach((c, k) => { if (k === 0) P.texto(x + 6, y + 18, c, 13, true); else P.textoDer(x + anchos[k] - 6, y + 18, c, 13, true); x += anchos[k]; }); y += h;
+    filas.forEach((f, r) => { x = M; const bold = total && r === filas.length - 1; if (bold) P.caja(M, y, AN, h, 0.92, false);
+      f.forEach((c, k) => { if (k === 0) P.texto(x + 6, y + 18, String(c), 14, bold); else P.textoDer(x + anchos[k] - 6, y + 18, String(c), 14, k === 1 || bold); x += anchos[k]; });
+      y += h; P.linea(M, y, P.pw - M, y, 0.6, 0.5); });
+    y += 22;
+  };
+  const e2 = ESTADOS.filter(e => R.est[e]);
+  const aw = [AN - 70 - e2.length * 92, 70, ...e2.map(() => 92)];
+  tabla('Por clase', ['Clase', 'Total', ...e2.map(e => e === 'No encontrado' ? 'No encontr.' : e)], [...R.clasesL.map(([k, v]) => [k, v.total, ...e2.map(e => v[e] || '')]), ['TOTAL', R.total, ...e2.map(e => R.est[e])]], aw, true);
+  if (Object.keys(R.palp).length) tabla('Palpación', ['Resultado', 'Animales'], Object.entries(R.palp).map(([k, v]) => [k, v]).concat(R.pctPren !== null ? [['% de preñez (preñadas entre preñadas y vacías)', R.pctPren + '%']] : []), [AN - 120, 120], false);
+  tabla('Cómo se identificaron', ['Identificación', 'Animales'], Object.entries(R.ids), [AN - 120, 120], false);
+  if (R.revisar.length) { if (y > P.ph - 160) nuevaHoja(); P.texto(M, y, `Hay ${R.revisar.length} renglón(es) marcados para revisar (ver la lista).`, 13, true); y += 22; }
+  /* lista de animales */
+  const conPalp = b.animales.some(a => a.palp);
+  const cols = conPalp ? [['#', 30], ['Identificación', 140], ['Clase', 66], ['Estado', 78], ['Palpación', 92], ['Observaciones', AN - 406]]
+                       : [['#', 30], ['Identificación', 160], ['Clase', 76], ['Estado', 88], ['Observaciones', AN - 354]];
+  const TAM = 12.5, LH = 15.5;
+  const cabLista = () => { let x = M; P.caja(M, y, AN, 26, 0.82); cols.forEach(([c, w]) => { P.texto(x + 5, y + 18, c, 13, true); x += w; }); y += 26; };
+  nuevaHoja(); P.texto(M, y + 14, 'Lista de animales', 20, true); y += 28; cabLista();
+  b.animales.forEach((a, i) => {
+    const rv = avisos(a);
+    const vals = [String(i + 1), (+a.cant > 1 ? a.cant + ' × ' : '') + idCompleto(a) + (idCompleto(a) === 'Sin identificación' && a.senas && a.senas.length ? '' : ''), a.clase + (a.clase === 'Cría' && a.sexo ? ' ' + a.sexo : ''), a.estado || 'Presente'];
+    if (conPalp) vals.push(palpTxt(a));
+    vals.push(observ(a) + (rv.length ? (observ(a) ? '; ' : '') + 'REVISAR: ' + rv.join(', ') : ''));
+    const lin = vals.map((v, k) => Archivos.envolver(v, TAM, k === 1, cols[k][1] - 10));
+    const h = Math.max(...lin.map(l => l.length)) * LH + 9;
+    if (y + h > P.ph - 46) { nuevaHoja(); cabLista(); }
+    if (rv.length) P.caja(M, y, AN, h, 0.93, false);
+    let x = M; lin.forEach((ls, k) => { ls.forEach((l, j) => P.texto(x + 5, y + 15 + j * LH, l, TAM, k === 1)); x += cols[k][1]; });
+    y += h; P.linea(M, y, P.pw - M, y, 0.55, 0.5);
+  });
+  pie();
+  return P.blob();
+}
+
+/* ---------- diagnóstico ---------- */
+async function diagnostico() {
+  const t = [];
+  if (NAT) {
+    let i = {}; try { i = JSON.parse(NAT.info()); } catch (e) {}
+    t.push('App de Android ' + (i.version || '') + ' instalada.');
+    t.push(i.reconoce ? 'Reconocimiento de voz del teléfono: disponible.' : 'Este teléfono no tiene reconocimiento de voz: instala o actualiza la app Google.');
+    t.push(i.enTelefono ? 'Puede reconocer sin internet con el motor del teléfono.' : 'Para reconocer sin internet hace falta bajar el español sin conexión (paso 2).');
+    t.push(i.audioJunto ? 'Guarda el mismo audio que reconoce (Android 13 o más nuevo).' : 'En este Android no se puede guardar el audio mientras reconoce; usa Solo grabar audios si lo necesitas.');
+    t.push(i.internet ? 'Ahora hay internet.' : 'Ahora no hay internet.');
+    $('#diag').textContent = t.join(' '); return;
+  }
+  t.push(SR ? 'Reconocimiento de voz: disponible en este navegador.' : 'Reconocimiento de voz: NO disponible en este navegador (usa Chrome).');
+  t.push(navigator.onLine ? 'Ahora hay internet.' : 'Ahora no hay internet.');
+  t.push(navigator.serviceWorker && navigator.serviceWorker.controller ? 'La app ya está guardada para abrir sin internet.' : 'La app todavía no está guardada para abrir sin internet: ábrela una vez con internet.');
+  $('#diag').textContent = t.join(' ');
+}
+
+/* ---------- inicio ---------- */
+if (!NAT && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+red(); avisoModo();
+if (B()) { pintarLista(); ir('vCaptura'); } else ir('vBarridos');
+window.__app = {aplicar, hacerExcel, hacerPDF, D, resumen, ir, pintarLista, guardar, zipAudios, audioGet};
+}
+</script>
+</body>
+</html>
