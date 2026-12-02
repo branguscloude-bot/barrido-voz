@@ -754,6 +754,8 @@ const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOf
 const fechaTxt = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${+d} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][m - 1]} ${y}`; };
 
 const NAT = window.AndroidVoz || null;   /* puente de la app de Android */
+/* En Chrome de Android el micrófono no se puede compartir: si se graba, el reconocedor no oye nada */
+const ANDROID_WEB = !NAT && /Android/i.test(navigator.userAgent);
 const aB64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
 /* audios en IndexedDB (y, en la app de Android, archivos .wav del teléfono con clave "nat:") */
 const idb = new Promise(res => { try { const r = indexedDB.open('barridoVozAudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
@@ -846,6 +848,7 @@ function pintarBarridos() {
   const l = [...D.barridos].sort((a, b) => (b.creado || 0) - (a.creado || 0));
   $('#listaB').innerHTML = l.length ? l.map(b => `<div class="b${b.id === D.actual ? ' act' : ''}"><div><b>${escH(b.rancho || 'Sin rancho')} · ${escH(b.motivo)}</b><small>${escH(fechaTxt(b.fecha))}${b.lugar ? ' · ' + escH(b.lugar) : ''} · ${b.animales.reduce((s, a) => s + (+a.cant || 1), 0)} animales</small></div><button class="btn" data-abrir="${b.id}">Abrir</button><button class="btn" data-borrar="${b.id}" aria-label="Borrar barrido">Borrar</button></div>`).join('') : '<p style="color:var(--mut);margin:0">Aún no hay barridos guardados.</p>';
   $('#aModo').value = D.aj.modo; $('#aLang').value = D.aj.lang; $('#aAudio').checked = D.aj.audio !== false;
+  if (ANDROID_WEB && !$('#notaAudio')) $('#aAudio').parentElement.insertAdjacentHTML('afterend', '<p id="notaAudio" style="margin:-4px 0 12px;font-size:14px;color:var(--mut)">En Chrome de Android el teléfono no deja grabar y reconocer a la vez, así que aquí no se guarda el audio al dictar. Si lo necesitas, usa <b>Solo grabar audios</b>.</p>');
 }
 let motivoSel = 'Barrido';
 $('#nMotivo').addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m) return; motivoSel = m.dataset.m; pintarBarridos(); });
@@ -955,7 +958,7 @@ function avisoModo() {
 function crearRec() {
   const r = new SR();
   r.lang = D.aj.lang; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false; r.__ids = [];
-  r.onstart = () => { escuchando = true; $('#mic').classList.add('esc'); estado('Escuchando…'); vivo('Te escucho…', true); ultimoFinal = ''; };
+  r.onstart = () => { clearTimeout(vigia); clearTimeout(vigiaHabla); vigiaHabla = setTimeout(() => { try { r.stop(); } catch (e) {} }, 20000); escuchando = true; $('#mic').classList.add('esc'); estado('Escuchando…'); vivo('Te escucho…', true); ultimoFinal = ''; };
   r.onresult = e => {
     let interino = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -985,6 +988,7 @@ function crearRec() {
       setTimeout(() => iniciarVoz(), 300); return;
     }
     if (msg) estado(msg, e.error !== 'no-speech');
+    if (msg) vivo(e.error === 'no-speech' ? 'No escuché nada. Toca el micrófono y habla cerca del teléfono.' : msg + '.', false);
     if (['not-allowed', 'service-not-allowed', 'network', 'language-not-supported', 'audio-capture'].includes(e.error)) {
       quiereEscuchar = false;
       const a = $('#avisoVoz'); a.hidden = false; a.className = 'aviso err';
@@ -992,9 +996,10 @@ function crearRec() {
     }
   };
   r.onend = () => {
+    clearTimeout(vigiaHabla); clearTimeout(vigia);
     escuchando = false; $('#mic').classList.remove('esc');
     if (NAT) clipNativo(r); else guardarClip(r.__ids);
-    if (!$('#vivo').textContent.startsWith('“')) vivo('Toca el micrófono y dicta un animal.', false);
+    if (!$('#vivo').textContent.startsWith('“') && $('#vivo').classList.contains('esc')) vivo('No te entendí. Toca el micrófono y vuelve a dictar.', false);
     const t = pendienteHablar; pendienteHablar = '';
     const seguir = () => { if (quiereEscuchar && D.aj.manos && silencios >= 10) { quiereEscuchar = false; silencios = 0; estado('Pausado: nadie habló'); return; }
       if (quiereEscuchar && D.aj.manos && vista === 'vCaptura' && errores < 3) setTimeout(() => iniciarVoz(), 250); else { quiereEscuchar = false; cerrarMic(); if (!$('#estado').style.color) estado('Listo'); } };
@@ -1003,7 +1008,7 @@ function crearRec() {
   return r;
 }
 let pendienteHablar = '';
-let arrancando = false;
+let arrancando = false, vigia = null, vigiaHabla = null;
 async function iniciarVoz() {
   if (!B()) { ir('vBarridos'); toast('Primero abre o crea un barrido'); return; }
   if (!SR) { avisoModo(); $('#txt').focus(); return; }
@@ -1011,7 +1016,8 @@ async function iniciarVoz() {
   arrancando = true;
   try { speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
   rec = crearRec(); if (!quiereEscuchar) silencios = 0; quiereEscuchar = true;
-  if (!NAT && D.aj.audio !== false && !conflictoMic && window.MediaRecorder && await abrirMic()) empezarClip();
+  if (!NAT && !ANDROID_WEB && D.aj.audio !== false && !conflictoMic && window.MediaRecorder && await abrirMic()) empezarClip();
+  clearTimeout(vigia); vigia = setTimeout(() => { if (!escuchando && quiereEscuchar) { quiereEscuchar = false; try { rec.abort(); } catch (e) {} estado('El reconocimiento de voz no arrancó', true); vivo('El reconocimiento de voz no arrancó. Revisa la Ayuda, o dicta con el micrófono del teclado en la caja de abajo.', false); } }, 6000);
   arrancando = false;
   if (!quiereEscuchar) { terminarClip(); cerrarMic(); return; }
   try { rec.start(); } catch (e) { estado('No se pudo iniciar el micrófono', true); terminarClip(); }
